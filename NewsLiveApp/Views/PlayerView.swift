@@ -1,205 +1,398 @@
 import SwiftUI
 import NewsCore
 
+/// 原位內嵌 YouTube 官方播放器與正在播放控制列；點選電視台後直接在此播放，不另開彈窗。
 struct PlayerView: View {
     @EnvironmentObject private var store: NewsStore
     @Environment(\.scenePhase) private var scenePhase
-    let channel: ChannelSeed
+
+    let channel: ChannelSeed?
+    var availableChannels: [ChannelSeed] = []
+    var compact = false
+
     @StateObject private var session = PlayerSession()
     @AppStorage("playerConsent.v1") private var playerConsent = false
-    @State private var detailTab = 0
     @State private var isPlaying = false
     @State private var playerError: String?
     @State private var reload = 0
     @State private var selectedVideoID: String?
     @State private var showingSignIn = false
+    @State private var showingDetails = false
     @State private var hasSession: Bool?
-    private var snapshot: ChannelSnapshot? { store.snapshots[channel.id] }
+
+    private var snapshot: ChannelSnapshot? {
+        guard let channel else { return nil }
+        return store.snapshots[channel.id]
+    }
+
     private var video: LiveVideo? {
         snapshot?.videos.first(where: { $0.id == selectedVideoID }) ?? snapshot?.videos.first
     }
 
     var body: some View {
-        NavigationStack {
-            GeometryReader { geometry in
-                VStack(spacing: 0) {
-                    playbackArea
-                        .frame(height: max(220, min(geometry.size.width * 9 / 16, geometry.size.height * 0.48)))
-                        .background(.black)
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 20) {
-                            if playerError != nil || store.errors[channel.id] != nil {
-                                HStack {
-                                    Text("暫時無法播放").font(.subheadline).foregroundStyle(.secondary)
-                                    Spacer()
-                                    if playerError != nil {
-                                        Button("Google 登入", action: showSignIn).buttonStyle(.bordered)
-                                    }
-                                    Button("重試") { retry() }.buttonStyle(.bordered)
-                                }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.newsBackground, in: RoundedRectangle(cornerRadius: 12))
-                            }
-                            channelInfo
-                            actionBar
-                            liveVideoMenu
-                            Picker("頻道詳情", selection: $detailTab) {
-                                Text("相關頻道").tag(0)
-                                Text("直播資訊").tag(1)
-                                Text("頻道簡介").tag(2)
-                            }.pickerStyle(.segmented)
-                            detailContent
-                        }.padding(20)
-                    }
+        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
+            videoContainer
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 200)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .background(Color.newsPlayerBackdrop)
+                .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous)
+                        .stroke(.white.opacity(0.10), lineWidth: 1)
                 }
-            }
-            .navigationTitle(channel.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { closePlayer() } label: { Label("返回", systemImage: "chevron.left") }.accessibilityLabel("返回頻道列表") }
-            }
-            .task(id: channel.id) {
-                session.pause(); playerError = nil; isPlaying = false
-                let present = await PlayerWebData.hasYouTubeSession()
-                guard !Task.isCancelled else { return }
-                hasSession = present
-                PlaybackDiagnostics.shared.record("playback_session_checked", fields: ["sessionPresent": String(present)])
-                await store.refresh(channel)
-            }
-            .onChange(of: scenePhase) { _, phase in if phase != .active { session.pause() } }
-            .onChange(of: store.activeChannel?.id) { _, id in if id != channel.id { session.pause() } }
-            .onChange(of: playerConsent) { _, consent in if !consent { session.pause() } }
-            .onDisappear { session.pause() }
-            .fullScreenCover(isPresented: $showingSignIn) {
-                YouTubeSignInView {
-                    hasSession = true
-                    retry()
+
+            if let channel {
+                nowPlayingSection(for: channel)
+            } else {
+                HStack(spacing: 8) {
+                    Text("尚未選擇頻道")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("點擊下方任一電視台立即播放")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
                 }
+                .padding(.horizontal, 4)
+            }
+        }
+        .task(id: channel?.id) {
+            session.pause()
+            selectedVideoID = nil
+            playerError = nil
+            isPlaying = false
+            showingDetails = false
+            guard let channel else {
+                hasSession = nil
+                return
+            }
+            let present = await PlayerWebData.hasYouTubeSession()
+            guard !Task.isCancelled else { return }
+            hasSession = present
+            PlaybackDiagnostics.shared.record("playback_session_checked", fields: ["sessionPresent": String(present)])
+            await store.refresh(channel)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { session.pause() }
+        }
+        .onChange(of: store.activeChannel?.id) { _, id in
+            if id != channel?.id { session.pause() }
+        }
+        .onChange(of: playerConsent) { _, consent in
+            if !consent { session.pause() }
+        }
+        .onDisappear { session.pause() }
+        .fullScreenCover(isPresented: $showingSignIn) {
+            YouTubeSignInView {
+                hasSession = true
+                store.markSignedIn()
+                retry()
             }
         }
     }
 
-    @ViewBuilder private var playbackArea: some View {
-        if !playerConsent {
-            VStack(spacing: 12) {
-                Image(systemName: "play.rectangle").font(.system(size: 31, weight: .light))
-                Text("使用 YouTube 官方播放器").font(.headline)
-                Text("載入會連線至 YouTube / Google，並在本 App 保存網站資料，可於設定清除。")
-                    .font(.system(size: 12)).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.7))
-                HStack(spacing: 18) {
-                    Link("Google 隱私政策", destination: URL(string: "https://policies.google.com/privacy")!).font(.system(size: 12))
-                    Button("同意並載入") { playerConsent = true }.font(.system(size: 13, weight: .semibold)).buttonStyle(.borderedProminent)
-                }
-            }.foregroundStyle(.white).padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let video, let hasSession {
-            YouTubeWebView(videoID: video.id, session: session, signedIn: hasSession, onSignInRequested: showSignIn) { event in
-                switch event {
-                case .ready: isPlaying = false; playerError = nil
-                case .state(let value):
-                    isPlaying = value == 1
-                    if isPlaying {
-                        playerError = nil
-                        store.didStartPlaying(channel)
-                    }
-                case .failed(let message): playerError = message; isPlaying = false
-                }
-            }.id("\(channel.id)-\(video.id)-\(hasSession)-\(reload)")
-        } else {
-            VStack(spacing: 12) {
-                if hasSession == nil || store.loading.contains(channel.id) { ProgressView().tint(.white); Text("正在尋找直播…") }
-                else {
-                    Image(systemName: "video.slash").font(.system(size: 30, weight: .light))
-                    Text("暫時沒有直播").font(.headline)
-                    Button("更新直播") { retry() }.buttonStyle(.bordered)
-                }
-            }.foregroundStyle(.white).padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private var channelInfo: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .top) {
-                Text(snapshot?.channel.title ?? channel.name).font(.system(size: 25, weight: .bold))
-                Spacer()
-                if video != nil { LiveBadge(cached: snapshot?.isFresh != true) }
-            }
-            Text(video?.title ?? channel.subtitle).font(.system(size: 14)).foregroundStyle(.secondary)
-            if let video {
-                if let viewers = video.viewerText {
-                    Label(viewers, systemImage: "person.fill").font(.system(size: 12)).foregroundStyle(.secondary)
-                }
-                Text("YouTube 資料更新於 \(video.fetchedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 11)).foregroundStyle(.tertiary)
-                if isPlaying { Text("正在播放").font(.system(size: 12)).foregroundStyle(.secondary) }
-            }
-        }
-    }
-
-    private var actionBar: some View {
-        HStack(spacing: 10) {
-            Button { store.toggleFavorite(channel) } label: {
-                actionLabel(store.isFavorite(channel) ? "已收藏" : "收藏", symbol: store.isFavorite(channel) ? "heart.fill" : "heart")
-            }.foregroundStyle(store.isFavorite(channel) ? Color.newsRed : .primary)
-            ShareLink(item: video?.watchURL ?? channel.channelURL) { actionLabel("分享", symbol: "square.and.arrow.up") }.foregroundStyle(.primary)
-            Button { retry() } label: { actionLabel("更新直播", symbol: "arrow.clockwise") }.foregroundStyle(.primary).disabled(store.loading.contains(channel.id))
-        }.buttonStyle(.plain)
-    }
-    private func actionLabel(_ title: String, symbol: String) -> some View {
-        VStack(spacing: 7) { Image(systemName: symbol).font(.system(size: 20)); Text(title).font(.system(size: 12)) }
-            .frame(maxWidth: .infinity).padding(.vertical, 13).background(Color.newsBackground, in: RoundedRectangle(cornerRadius: 13))
-    }
-
-    @ViewBuilder private var liveVideoMenu: some View {
-        if let videos = snapshot?.videos, videos.count > 1 {
-            Menu {
-                ForEach(videos) { next in
-                    Button {
-                        session.pause()
-                        selectedVideoID = next.id
-                        playerError = nil
+    @ViewBuilder
+    private var videoContainer: some View {
+        if let channel {
+            if !playerConsent {
+                consentOverlay(for: channel)
+            } else if let video, let hasSession {
+                YouTubeWebView(
+                    videoID: video.id,
+                    session: session,
+                    signedIn: hasSession,
+                    onSignInRequested: showSignIn
+                ) { event in
+                    switch event {
+                    case .ready:
                         isPlaying = false
-                    } label: {
-                        if video?.id == next.id { Label(next.title, systemImage: "checkmark") }
-                        else { Text(next.title) }
+                        playerError = nil
+                    case .state(let value):
+                        isPlaying = value == 1
+                        if isPlaying {
+                            playerError = nil
+                            store.didStartPlaying(channel)
+                        }
+                    case .failed(let message):
+                        playerError = message
+                        isPlaying = false
                     }
                 }
-            } label: {
-                Label("切換本頻道直播", systemImage: "list.bullet.rectangle")
-            }.buttonStyle(.bordered)
+                .id("\(channel.id)-\(video.id)-\(hasSession)-\(reload)")
+            } else {
+                VStack(spacing: 10) {
+                    if hasSession == nil || store.loading.contains(channel.id) {
+                        ProgressView().tint(.white)
+                        Text("正在尋找直播…")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.85))
+                    } else {
+                        Image(systemName: "video.slash")
+                            .font(.system(size: 28, weight: .light))
+                            .foregroundStyle(.white.opacity(0.8))
+                        Text("暫時沒有可嵌入的直播")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                        HStack(spacing: 10) {
+                            Button("更新直播") { retry() }
+                                .buttonStyle(.bordered)
+                                .tint(.white)
+                            Link("在 YouTube 開啟", destination: channel.channelURL)
+                                .buttonStyle(.borderedProminent)
+                                .tint(Color.newsRed)
+                        }
+                        .font(.caption)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            VStack(spacing: 10) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 30))
+                    .foregroundStyle(Color.newsCyan)
+                Text("選一台電視台開始觀看")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text("播放器是 YouTube 官方的・點選下方頻道後立即載入")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.68))
+                    .multilineTextAlignment(.center)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    @ViewBuilder private var detailContent: some View {
-        switch detailTab {
-        case 0:
-            VStack(spacing: 0) {
-                ForEach(Array(store.channels.filter { $0.id != channel.id && $0.category == channel.category }.prefix(5))) { related in
-                    ChannelRow(channel: related)
-                    Divider().opacity(0.4)
+    private func consentOverlay(for channel: ChannelSeed) -> some View {
+        ZStack {
+            if let backdropURL = video?.thumbnailURL ?? store.thumbnailURL(for: channel) {
+                CachedAsyncImage(url: backdropURL, contentMode: .fill) { Color.clear }
+                    .blur(radius: 18)
+                    .opacity(0.35)
+            }
+            Color.black.opacity(0.55)
+            VStack(spacing: 10) {
+                Image(systemName: "play.rectangle")
+                    .font(.system(size: 28, weight: .light))
+                Text("使用 YouTube 官方播放器")
+                    .font(.headline)
+                Text("載入會連線至 YouTube / Google，並在本 App 保存網站資料，可於設定清除。")
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white.opacity(0.78))
+                HStack(spacing: 16) {
+                    Link("Google 隱私政策", destination: URL(string: "https://policies.google.com/privacy")!)
+                        .font(.caption)
+                        .foregroundStyle(Color.newsCyan)
+                    Button("同意並載入") { playerConsent = true }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.newsRed)
                 }
-                if store.channels.filter({ $0.id != channel.id && $0.category == channel.category }).isEmpty { Text("暫無相關頻道").foregroundStyle(.secondary).padding() }
             }
-        case 1:
-            VStack(alignment: .leading, spacing: 12) {
-                Text(video?.title ?? "目前未提供直播資訊").font(.headline)
-                if let video { Text(video.description.isEmpty ? "頻道未提供直播說明。" : video.description).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled) }
-                Text("畫質、字幕與全螢幕可在播放器中設定。")
-                    .font(.footnote).foregroundStyle(.secondary)
+            .foregroundStyle(.white)
+            .padding(16)
+        }
+    }
+
+    @ViewBuilder
+    private func nowPlayingSection(for channel: ChannelSeed) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(channel.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                if video != nil {
+                    LiveStatusPill(cached: snapshot?.isFresh != true)
+                }
+                if isPlaying {
+                    HStack(spacing: 4) {
+                        Circle().fill(Color.newsStatusOK).frame(width: 6, height: 6)
+                        Text("播放中").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 4)
+                if !availableChannels.isEmpty {
+                    HStack(spacing: 4) {
+                        Button {
+                            store.selectAdjacentChannel(offset: -1, in: availableChannels)
+                        } label: {
+                            Image(systemName: "chevron.backward.circle")
+                                .font(.title3)
+                        }
+                        .accessibilityLabel("上一台")
+                        Button {
+                            store.selectAdjacentChannel(offset: 1, in: availableChannels)
+                        } label: {
+                            Image(systemName: "chevron.forward.circle")
+                                .font(.title3)
+                        }
+                        .accessibilityLabel("下一台")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                }
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { showingDetails.toggle() }
+                } label: {
+                    Image(systemName: showingDetails ? "info.circle.fill" : "info.circle")
+                        .font(.title3)
+                        .foregroundStyle(showingDetails ? Color.newsRed : .secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("直播詳情")
             }
-        default:
-            VStack(alignment: .leading, spacing: 14) {
-                HStack { ChannelLogo(channel: channel, url: snapshot?.channel.thumbnailURL); VStack(alignment: .leading, spacing: 5) { Text(snapshot?.channel.title ?? channel.name).font(.headline); Text("YouTube 頻道").font(.subheadline).foregroundStyle(.secondary) } }
-                Text(channel.subtitle).font(.subheadline).foregroundStyle(.secondary)
-                Text("本 App 提供獨立的頻道整理與個人收藏功能，並非 YouTube 或各新聞媒體的官方 App。影音與頻道標識屬於各權利人。")
-                    .font(.footnote).foregroundStyle(.secondary)
+
+            if let video {
+                Text(video.title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(showingDetails ? 3 : 1)
+                HStack(spacing: 10) {
+                    if let viewers = video.viewerText {
+                        Label(viewers, systemImage: "person.fill")
+                    }
+                    Text("更新於 \(video.fetchedAt.formatted(date: .omitted, time: .shortened))")
+                }
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+            } else {
+                Text(channel.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            if let errorText = playerError ?? store.errors[channel.id] {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(errorText, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(Color.newsRed)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            Button("重試") { retry() }
+                                .buttonStyle(.bordered)
+                            if playerError != nil {
+                                Button("Google 登入", action: showSignIn)
+                                    .buttonStyle(.bordered)
+                            }
+                            Link("在 YouTube 開啟", destination: video?.watchURL ?? channel.channelURL)
+                                .buttonStyle(.bordered)
+                            ShareLink(item: PlaybackDiagnostics.shared.fileURL) {
+                                Label("匯出診斷", systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        .font(.caption)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.newsRed.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Button { store.toggleFavorite(channel) } label: {
+                        Label(store.isFavorite(channel) ? "已收藏" : "收藏",
+                              systemImage: store.isFavorite(channel) ? "heart.fill" : "heart")
+                    }
+                    .tint(store.isFavorite(channel) ? Color.newsRed : .primary)
+
+                    if let videos = snapshot?.videos, videos.count > 1 {
+                        Menu {
+                            ForEach(videos) { next in
+                                Button {
+                                    session.pause()
+                                    selectedVideoID = next.id
+                                    playerError = nil
+                                    isPlaying = false
+                                } label: {
+                                    let suffix = next.viewerText.map { " (\($0))" } ?? ""
+                                    if video?.id == next.id {
+                                        Label("\(next.title)\(suffix)", systemImage: "checkmark")
+                                    } else {
+                                        Text("\(next.title)\(suffix)")
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label("切換直播 (\(videos.count))", systemImage: "list.bullet.rectangle")
+                        }
+                    }
+
+                    Link(destination: video?.watchURL ?? channel.channelURL) {
+                        Label("在 YouTube 開啟", systemImage: "arrow.up.right.square")
+                    }
+
+                    Button {
+                        let targetURL = video?.watchURL ?? channel.channelURL
+                        NewsClipboard.copy(targetURL.absoluteString)
+                        store.showToast(String(localized: "已複製直播網址"))
+                    } label: {
+                        Label("複製網址", systemImage: "doc.on.doc")
+                    }
+
+                    ShareLink(item: video?.watchURL ?? channel.channelURL) {
+                        Label("分享", systemImage: "square.and.arrow.up")
+                    }
+
+                    Menu {
+                        Button("關閉定時") { store.setSleepTimer(minutes: nil) }
+                        Button("15 分鐘後暫停") { store.setSleepTimer(minutes: 15) }
+                        Button("30 分鐘後暫停") { store.setSleepTimer(minutes: 30) }
+                        Button("60 分鐘後暫停") { store.setSleepTimer(minutes: 60) }
+                    } label: {
+                        if let end = store.sleepTimerEnd {
+                            Label(end.formatted(date: .omitted, time: .shortened), systemImage: "moon.zzz.fill")
+                                .foregroundStyle(Color.newsRed)
+                        } else {
+                            Label("定時", systemImage: "moon.zzz")
+                        }
+                    }
+
+                    Button { retry() } label: {
+                        Label("更新", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(store.loading.contains(channel.id))
+                }
+                .font(.caption.weight(.medium))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            if showingDetails {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let video {
+                        Text(video.description.isEmpty ? "頻道未提供直播說明。" : video.description)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    Text("本 App 提供獨立的頻道整理與個人收藏功能，並非 YouTube 或各新聞媒體的官方 App。畫質、字幕與全螢幕可在播放器中設定。")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.newsBackground, in: RoundedRectangle(cornerRadius: 10))
             }
         }
     }
+
     private func retry() {
-        session.pause(); playerError = nil; isPlaying = false; reload += 1
-        Task { await store.refresh(channel, force: true) }
-    }
-    private func closePlayer() {
         session.pause()
-        store.activeChannel = nil
+        playerError = nil
+        isPlaying = false
+        reload += 1
+        guard let target = channel ?? store.activeChannel else { return }
+        Task { await store.refresh(target, force: true) }
     }
+
     private func showSignIn() {
         guard !showingSignIn else { return }
         session.pause()

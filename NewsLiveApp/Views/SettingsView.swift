@@ -10,37 +10,108 @@ struct SettingsView: View {
     @State private var debugKey = ""
     @State private var keySaved = false
     @State private var clearingPlayerData = false
+    @State private var hasYouTubeSession: Bool?
+    @State private var showingSignIn = false
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     HStack(spacing: 14) {
-                        Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 27)).foregroundStyle(.white).frame(width: 56, height: 56).background(Color.newsRed, in: RoundedRectangle(cornerRadius: 15))
-                        VStack(alignment: .leading, spacing: 5) { Text("新聞直播").font(.title3.bold()); Text("全球時事・一眼掌握").font(.caption).foregroundStyle(.secondary) }
-                    }.padding(.vertical, 8)
+                        Image(systemName: "dot.radiowaves.left.and.right")
+                            .font(.title2)
+                            .foregroundStyle(.white)
+                            .frame(width: 56, height: 56)
+                            .background(Color.newsRed, in: RoundedRectangle(cornerRadius: 15))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("新聞直播").font(.title3.bold())
+                            Text("全球時事・一眼掌握").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 6)
                 }
+
                 Section {
-                    Picker("外觀", selection: $appearance) { Text("跟隨系統").tag("system"); Text("淺色").tag("light"); Text("深色").tag("dark") }
+                    HStack {
+                        Text("Google / YouTube 帳號")
+                        Spacer()
+                        if let hasYouTubeSession {
+                            Text(hasYouTubeSession ? "已登入" : "未登入")
+                                .foregroundStyle(hasYouTubeSession ? Color.newsStatusOK : .secondary)
+                        } else {
+                            ProgressView().controlSize(.small)
+                        }
+                    }
+                    Button(hasYouTubeSession == true ? "重新登入 Google 帳號" : "使用 Google 帳號登入") {
+                        showingSignIn = true
+                    }
+                    if hasYouTubeSession == true {
+                        Button("登出並清除播放資料", role: .destructive) {
+                            clearPlayerData(signOutAfter: true)
+                        }
+                        .disabled(clearingPlayerData)
+                    }
+                } header: {
+                    Text("帳號與播放會話")
+                } footer: {
+                    Text("登入狀態僅儲存在本機播放器內，不會自動匯入或影響 Safari。")
+                }
+
+                Section {
+                    Picker("外觀", selection: $appearance) {
+                        Text("跟隨系統").tag("system")
+                        Text("淺色").tag("light")
+                        Text("深色").tag("dark")
+                    }
                     Toggle("保存最近觀看", isOn: $historyEnabled)
                         .onChange(of: historyEnabled) { _, enabled in if !enabled { store.clearHistory() } }
                     if playerConsent {
-                        Button("撤回 YouTube 播放同意") { playerConsent = false; clearPlayerData() }
+                        Button("撤回 YouTube 播放同意") {
+                            playerConsent = false
+                            clearPlayerData()
+                        }
                     } else {
                         LabeledContent("YouTube 播放器", value: "首次播放時確認")
                     }
-                } header: { Text("使用偏好") } footer: {
+                } header: {
+                    Text("使用偏好")
+                } footer: {
                     Text("觀看記錄預設關閉，只儲存在本機；關閉時自動清除。撤回播放器同意後，下次播放將再次詢問。")
                 }
+
                 Section("本機資料") {
-                    Button("清除最近觀看") { store.clearHistory() }.disabled(store.library.recent.isEmpty)
-                    Button("清除頻道快取") { store.clearCache() }
-                    Button(clearingPlayerData ? "正在清除…" : "清除 YouTube 登入與播放資料") { clearPlayerData() }.disabled(clearingPlayerData)
-                    ShareLink(item: PlaybackDiagnostics.shared.fileURL) { Label("匯出播放診斷", systemImage: "square.and.arrow.up") }
-                    Button("清除播放診斷") { PlaybackDiagnostics.shared.clear() }
+                    Button("清除最近觀看") {
+                        store.clearHistory()
+                        store.showToast(String(localized: "已清除最近觀看"))
+                    }
+                    .disabled(store.library.recent.isEmpty)
+
+                    Button("清除頻道快取") {
+                        store.clearCache()
+                        store.showToast(String(localized: "已清除頻道快取"))
+                    }
+
+                    Button(clearingPlayerData ? "正在清除…" : "清除 YouTube 登入與播放資料") {
+                        clearPlayerData()
+                    }
+                    .disabled(clearingPlayerData)
+
+                    ShareLink(item: PlaybackDiagnostics.shared.fileURL) {
+                        Label("匯出播放診斷", systemImage: "square.and.arrow.up")
+                    }
+
+                    Button("清除播放診斷") {
+                        PlaybackDiagnostics.shared.clear()
+                        store.showToast(String(localized: "已清除播放診斷"))
+                    }
+
                     Text("播放診斷僅保存在本機，不含 Cookie、Token 或 API Key。可自行選擇是否分享。")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
                     Button("清除所有本機資料", role: .destructive) { confirmClear = true }
                 }
+
                 Section("關於與隱私") {
                     NavigationLink("隱私與資料使用") { PrivacyView() }
                     Link("YouTube 服務條款", destination: URL(string: "https://www.youtube.com/t/terms")!)
@@ -52,56 +123,89 @@ struct SettingsView: View {
                             HStack {
                                 Text("版本").foregroundStyle(.primary)
                                 Spacer()
-                                if updates.newerVersion != nil { Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.newsRed).accessibilityLabel("有新版本") }
+                                if updates.newerVersion != nil {
+                                    Image(systemName: "arrow.down.circle.fill")
+                                        .foregroundStyle(Color.newsRed)
+                                        .accessibilityLabel("有新版本")
+                                }
                                 Text(AppConfiguration.version).foregroundStyle(.secondary)
                                 Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.tertiary)
                             }
                         }
-                    } else { LabeledContent("版本", value: "\(AppConfiguration.version)・尚未上架") }
+                    } else {
+                        LabeledContent("版本", value: "\(AppConfiguration.version)・尚未上架")
+                    }
                 }
+
                 #if DEBUG && !STORE_SCREENSHOTS
                 Section("開發設定（僅 Debug）") {
-                    SecureField("YouTube Data API Key", text: $debugKey).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    SecureField("YouTube Data API Key", text: $debugKey)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
                     Button(keySaved ? "已儲存，點擊可再次更新" : "儲存並連線") {
                         UserDefaults.standard.set(debugKey.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "debugAPIKey")
-                        keySaved = true; store.clearCache()
+                        keySaved = true
+                        store.clearCache()
                         Task { await store.bootstrap() }
                     }
                     Text("正式版由開發者在建置設定中配置 API，使用者不需要申請 Key。Debug Key 僅存於測試裝置。")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 #endif
+
                 Section {
                     Text("本 App 為獨立的新聞頻道整理工具，與 YouTube、Google 及各新聞媒體無隸屬關係。影音透過 YouTube 官方播放器提供。")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-            }.navigationTitle("設定")
+            }
+            .navigationTitle("設定")
             .onAppear {
                 #if DEBUG && !STORE_SCREENSHOTS
                 debugKey = UserDefaults.standard.string(forKey: "debugAPIKey") ?? ""
                 #endif
-                Task { await updates.checkOnSettingsOpen() }
+                Task {
+                    hasYouTubeSession = await PlayerWebData.hasYouTubeSession()
+                    await updates.checkOnSettingsOpen()
+                }
+            }
+            .fullScreenCover(isPresented: $showingSignIn) {
+                YouTubeSignInView {
+                    hasYouTubeSession = true
+                    store.markSignedIn()
+                }
             }
             .confirmationDialog("清除收藏、觀看記錄、快取、YouTube 播放資料與播放同意？", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("清除所有本機資料", role: .destructive) {
-                    for channel in store.favoriteChannels { store.toggleFavorite(channel) }
-                    store.clearHistory(); store.clearCache(); historyEnabled = false; playerConsent = false
-                    clearPlayerData(clearDiagnostics: true)
+                    store.clearAllLocalData { appearance = "system" }
+                    historyEnabled = false
+                    playerConsent = false
+                    clearPlayerData(clearDiagnostics: true, signOutAfter: true)
                     #if DEBUG && !STORE_SCREENSHOTS
-                    UserDefaults.standard.removeObject(forKey: "debugAPIKey"); debugKey = ""; keySaved = false
+                    UserDefaults.standard.removeObject(forKey: "debugAPIKey")
+                    debugKey = ""
+                    keySaved = false
                     #endif
                 }
             }
         }
     }
-    private func clearPlayerData(clearDiagnostics: Bool = false) {
+
+    private func clearPlayerData(clearDiagnostics: Bool = false, signOutAfter: Bool = false) {
         if clearDiagnostics { PlaybackDiagnostics.shared.clear() }
         guard !clearingPlayerData else { return }
         clearingPlayerData = true
         Task {
             await PlayerWebData.clear()
             if clearDiagnostics { PlaybackDiagnostics.shared.clear() }
+            hasYouTubeSession = await PlayerWebData.hasYouTubeSession()
             clearingPlayerData = false
+            if signOutAfter {
+                store.markSignedOut()
+            } else {
+                store.showToast(String(localized: "已清除 YouTube 播放資料"))
+            }
         }
     }
 }
@@ -124,6 +228,8 @@ struct PrivacyView: View {
             Section("刪除與控制") {
                 Text("可在設定清除 YouTube 播放資料、清除所有本機資料或撤回載入播放器的同意。清除播放資料或撤回同意時會停止播放並移除本 App 的 WebKit Cookie 與網站資料。刪除 App 亦會移除其本機資料。API 資料快取最長保留 24 小時。第三方所處理的資料請依 Google 隱私政策管理。")
             }
-        }.navigationTitle("隱私與資料使用").navigationBarTitleDisplayMode(.inline)
+        }
+        .navigationTitle("隱私與資料使用")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

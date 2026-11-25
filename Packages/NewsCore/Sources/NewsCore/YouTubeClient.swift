@@ -43,6 +43,30 @@ public struct YouTubeClient: Sendable {
         return ResolvedChannel(id: item.id, title: item.snippet.title, thumbnailURL: item.snippet.thumbnails?.best)
     }
 
+    /// 批次查詢多個 Channel ID 的台標與官方名稱（每次最多 50 個，僅耗 1 unit）。
+    public func resolveBatch(channelIDs: [String]) async throws -> [String: ResolvedChannel] {
+        var seen = Set<String>()
+        let uniqueIDs = channelIDs
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        guard !uniqueIDs.isEmpty else { return [:] }
+        var resolved: [String: ResolvedChannel] = [:]
+        var index = 0
+        while index < uniqueIDs.count {
+            let end = min(index + 50, uniqueIDs.count)
+            let batch = Array(uniqueIDs[index..<end])
+            let envelope: ChannelEnvelope = try await get("channels", parameters: [
+                "id": batch.joined(separator: ","),
+                "part": "snippet"
+            ])
+            for item in envelope.items {
+                resolved[item.id] = ResolvedChannel(id: item.id, title: item.snippet.title, thumbnailURL: item.snippet.thumbnails?.best)
+            }
+            index = end
+        }
+        return resolved
+    }
+
     public func liveVideos(channelID: String) async throws -> [LiveVideo] {
         let search: SearchEnvelope = try await get("search", parameters: [
             "part": "snippet", "channelId": channelID, "type": "video", "eventType": "live",
@@ -63,7 +87,7 @@ public struct YouTubeClient: Sendable {
             return LiveVideo(id: video.id, channelID: channelID, title: video.snippet.title,
                              description: video.snippet.description ?? "", thumbnailURL: video.snippet.thumbnails?.best,
                              concurrentViewers: video.liveStreamingDetails?.concurrentViewers.flatMap(UInt.init), fetchedAt: Date())
-        }
+        }.sorted { ($0.concurrentViewers ?? 0) > ($1.concurrentViewers ?? 0) }
     }
 
     private func get<T: Decodable>(_ path: String, parameters: [String: String]) async throws -> T {

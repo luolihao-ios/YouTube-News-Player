@@ -151,6 +151,55 @@ final class NewsCoreTests: XCTestCase {
         do { _ = try await client.resolve(handle: "test"); XCTFail("應報配額錯誤") }
         catch { XCTAssertEqual(error as? YouTubeError, .quotaExceeded) }
     }
+
+    func testResolveBatchFetchesAllChannelsInSingleCall() async throws {
+        var callCount = 0
+        let client = YouTubeClient(apiKey: "test-key", bundleID: "com.example.news", transport: { request in
+            callCount += 1
+            let url = try XCTUnwrap(request.url)
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+            XCTAssertEqual(items.first(where: { $0.name == "id" })?.value, "UC1,UC2")
+            return response(url, #"{"items":[{"id":"UC1","snippet":{"title":"Channel 1","thumbnails":{"high":{"url":"https://img.example/1.jpg"}}}},{"id":"UC2","snippet":{"title":"Channel 2","thumbnails":{}}}]}"#)
+        })
+        let result = try await client.resolveBatch(channelIDs: ["UC1", "UC1", "UC2", ""])
+        XCTAssertEqual(callCount, 1)
+        XCTAssertEqual(result["UC1"]?.title, "Channel 1")
+        XCTAssertEqual(result["UC2"]?.title, "Channel 2")
+    }
+
+    func testLiveDiscoverySortsStreamsByViewerCountDescending() async throws {
+        let client = YouTubeClient(apiKey: "test-key", bundleID: "com.example.news", transport: { request in
+            let url = request.url!
+            if url.path.hasSuffix("search") {
+                return response(url, #"{"items":[{"id":{"videoId":"abcdefghijk"}},{"id":{"videoId":"bcdefghijkl"}}]}"#)
+            }
+            return response(url, #"{"items":[{"id":"abcdefghijk","snippet":{"title":"Low","channelId":"UC1","liveBroadcastContent":"live","thumbnails":{}},"status":{"embeddable":true,"privacyStatus":"public"},"liveStreamingDetails":{"concurrentViewers":"50"}},{"id":"bcdefghijkl","snippet":{"title":"High","channelId":"UC1","liveBroadcastContent":"live","thumbnails":{}},"status":{"embeddable":true,"privacyStatus":"public"},"liveStreamingDetails":{"concurrentViewers":"5000"}}]}"#)
+        })
+        let videos = try await client.liveVideos(channelID: "UC1")
+        XCTAssertEqual(videos.map(\.id), ["bcdefghijkl", "abcdefghijk"])
+    }
+
+    func testCustomChannelsBackwardsCompatibleAndInputParsing() {
+        let legacyJSON = #"{"favorites":["tvbs"],"recent":["sky"]}"#
+        let decoded = LibraryState.restore(from: Data(legacyJSON.utf8))
+        XCTAssertEqual(decoded.favorites, ["tvbs"])
+        XCTAssertEqual(decoded.recent, ["sky"])
+        XCTAssertTrue(decoded.customChannels.isEmpty)
+
+        var state = decoded
+        let custom = ChannelSeed(id: "BBCNews", name: "BBC News", subtitle: "World", category: .international, monogram: "BBC", color: "B80000", youtubeChannelID: "UC16niRr50-MSBwiO3YDb3RA")
+        state.addCustomChannel(custom)
+        state.addCustomChannel(custom)
+        XCTAssertEqual(state.customChannels.count, 1)
+        state.setFavorite("BBCNews", enabled: true)
+        state.removeCustomChannel(id: "BBCNews")
+        XCTAssertTrue(state.customChannels.isEmpty)
+        XCTAssertFalse(state.favorites.contains("BBCNews"))
+
+        XCTAssertEqual(ChannelSeed.parseChannelInput("@BBCNews").handle, "BBCNews")
+        XCTAssertEqual(ChannelSeed.parseChannelInput("https://www.youtube.com/@TVBSNEWS01").handle, "TVBSNEWS01")
+        XCTAssertEqual(ChannelSeed.parseChannelInput("https://www.youtube.com/channel/UC16niRr50-MSBwiO3YDb3RA").channelID, "UC16niRr50-MSBwiO3YDb3RA")
+    }
 }
 
 private func response(_ url: URL, _ json: String, status: Int = 200) -> (Data, HTTPURLResponse) {

@@ -1,0 +1,396 @@
+{
+  "sourceLanguage" : "zh-Hant",
+  "strings" : {
+    "新聞直播" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "News Live" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新闻直播" } }
+      }
+    },
+    "全球時事・一眼掌握" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Global News at a Glance" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全球时事・一眼掌握" } }
+      }
+    },
+    "全球新聞即時直播・一點即看" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live News Streaming · Watch Instantly" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全球新闻即时直播・一点即看" } }
+      }
+    },
+    "使用 Google 帳號登入" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in with Google" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用 Google 账号登录" } }
+      }
+    },
+    "重新登入 Google 帳號" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in with Google Again" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重新登录 Google 账号" } }
+      }
+    },
+    "Google 登入" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Google Sign-In" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Google 登录" } }
+      }
+    },
+    "登入狀態儲存在本機，可於設定清除。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your sign-in session is stored locally on this device and can be cleared in Settings." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录状态保存在本地，可在设置中清除。" } }
+      }
+    },
+    "無法載入登入頁面" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Unable to load sign-in page" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法加载登录页面" } }
+      }
+    },
+    "正在連線至 Google…" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connecting to Google…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在连接 Google…" } }
+      }
+    },
+    "直播" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "直播" } }
+      }
+    },
+    "即時直播" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live TV" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "即时直播" } }
+      }
+    },
+    "頻道" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Channels" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "频道" } }
+      }
+    },
+    "所有頻道" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All Channels" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "所有频道" } }
+      }
+    },
+    "收藏" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Favorites" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "收藏" } }
+      }
+    },
+    "我的收藏" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "My Favorites" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "我的收藏" } }
+      }
+    },
+    "設定" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Settings" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "设置" } }
+      }
+    },
+    "全部" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部" } }
+      }
+    },
+    "台灣新聞" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Taiwan" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "台湾新闻" } }
+      }
+    },
+    "國際新聞" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "World" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "国际新闻" } }
+      }
+    },
+    "財經" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Finance" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "财经" } }
+      }
+    },
+    "綜合" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "General" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "综合" } }
+      }
+    },
+    "探索分類" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Categories" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "探索分类" } }
+      }
+    },
+    "僅看直播" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live Only" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅看直播" } }
+      }
+    },
+    "直播優先" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live First" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "直播优先" } }
+      }
+    },
+    "觀看人數" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Viewers" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "观看人数" } }
+      }
+    },
+    "頻道名稱" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "频道名称" } }
+      }
+    },
+    "選一台電視台開始觀看" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Select a Channel to Watch" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选一台电视台开始观看" } }
+      }
+    },
+    "尚未選擇頻道" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No Channel Selected" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尚未选择频道" } }
+      }
+    },
+    "點擊下方任一電視台立即播放" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tap any TV channel below to play" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "点击下方任一电视台立即播放" } }
+      }
+    },
+    "點擊右側任一電視台立即播放" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Click any TV channel on the right to play" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "点击右侧任一电视台立即播放" } }
+      }
+    },
+    "播放器是 YouTube 官方的・點選下方頻道後立即載入" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Official YouTube player · Loads when you pick a channel below" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用 YouTube 官方播放器・点选下方频道后立即加载" } }
+      }
+    },
+    "播放器是 YouTube 官方的・點選右側頻道後立即載入" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Official YouTube player · Loads when you pick a channel on the right" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用 YouTube 官方播放器・点选右侧频道后立即加载" } }
+      }
+    },
+    "使用 YouTube 官方播放器" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Use Official YouTube Player" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用 YouTube 官方播放器" } }
+      }
+    },
+    "同意並載入" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Agree & Load" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "同意并加载" } }
+      }
+    },
+    "正在尋找直播…" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Finding live stream…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在寻找直播…" } }
+      }
+    },
+    "暫時沒有可嵌入的直播" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No embeddable live stream right now" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂时没有可嵌入的直播" } }
+      }
+    },
+    "在 YouTube 開啟" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open in YouTube" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在 YouTube 打开" } }
+      }
+    },
+    "複製網址" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy Link" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "复制网址" } }
+      }
+    },
+    "分享" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Share" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "分享" } }
+      }
+    },
+    "更新直播" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Refresh" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "刷新直播" } }
+      }
+    },
+    "重試" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Retry" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重试" } }
+      }
+    },
+    "返回" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Back" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "返回" } }
+      }
+    },
+    "新增頻道" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add Channel" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加频道" } }
+      }
+    },
+    "搜尋頻道名稱" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Search channels" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "搜索频道名称" } }
+      }
+    },
+    "已加入收藏" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Added to Favorites" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已加入收藏" } }
+      }
+    },
+    "已取消收藏" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed from Favorites" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已取消收藏" } }
+      }
+    },
+    "已複製直播網址" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stream URL copied" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已复制直播网址" } }
+      }
+    },
+    "直播中" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "直播中" } }
+      }
+    },
+    "直播快照" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cached" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "直播快照" } }
+      }
+    },
+    "點擊查看直播" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tap to watch live" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "点击查看直播" } }
+      }
+    },
+    "正在查詢 YouTube…" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Checking YouTube…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在查询 YouTube…" } }
+      }
+    },
+    "查詢失敗・點擊重試" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Check failed · Tap to retry" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "查询失败・点击重试" } }
+      }
+    },
+    "上次資料・點擊更新" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cached · Tap to refresh" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次数据・点击刷新" } }
+      }
+    },
+    "暫無可嵌入的公開直播" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No embeddable public stream" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂无可嵌入的公开直播" } }
+      }
+    },
+    "已登入" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Signed in" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已登录" } }
+      }
+    },
+    "未登入" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not signed in" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未登录" } }
+      }
+    },
+    "登出並清除播放資料" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign Out & Clear Player Data" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "退出登录并清除播放数据" } }
+      }
+    },
+    "外觀" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Appearance" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "外观" } }
+      }
+    },
+    "跟隨系統" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "System" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "跟随系统" } }
+      }
+    },
+    "淺色" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Light" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "浅色" } }
+      }
+    },
+    "深色" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dark" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "深色" } }
+      }
+    },
+    "匯出播放診斷" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Export Diagnostics" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "导出播放诊断" } }
+      }
+    },
+    "匯出診斷" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Diagnostics" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "导出诊断" } }
+      }
+    },
+    "清除所有本機資料" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear All Local Data" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "清除所有本地数据" } }
+      }
+    },
+    "隱私與資料使用" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Privacy & Data" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "隐私与数据使用" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

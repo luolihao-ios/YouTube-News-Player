@@ -33,6 +33,44 @@ public struct ChannelSeed: Codable, Identifiable, Equatable, Sendable {
         if let youtubeChannelID { return URL(string: "https://www.youtube.com/channel/\(youtubeChannelID)")! }
         return URL(string: "https://www.youtube.com/@\(id)")!
     }
+
+    /// 解析使用者輸入的 YouTube 頻道網址、@handle 或 Channel ID。
+    public static func parseChannelInput(_ raw: String) -> (handle: String?, channelID: String?) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return (nil, nil) }
+
+        if trimmed.range(of: #"^UC[A-Za-z0-9_-]{22}$"#, options: .regularExpression) != nil {
+            return (nil, trimmed)
+        }
+
+        if let url = URL(string: trimmed), let host = url.host?.lowercased(),
+           ["youtube.com", "www.youtube.com", "m.youtube.com"].contains(host) {
+            let parts = url.pathComponents.filter { $0 != "/" }
+            if parts.count >= 2, parts[0].lowercased() == "channel",
+               parts[1].range(of: #"^UC[A-Za-z0-9_-]{22}$"#, options: .regularExpression) != nil {
+                return (nil, parts[1])
+            }
+            if let first = parts.first, first.hasPrefix("@") {
+                let handle = String(first.dropFirst())
+                if handle.range(of: #"^[A-Za-z0-9_.-]{2,60}$"#, options: .regularExpression) != nil {
+                    return (handle, nil)
+                }
+            }
+            if parts.count >= 2, ["c", "user"].contains(parts[0].lowercased()) {
+                let handle = parts[1]
+                if handle.range(of: #"^[A-Za-z0-9_.-]{2,60}$"#, options: .regularExpression) != nil {
+                    return (handle, nil)
+                }
+            }
+            return (nil, nil)
+        }
+
+        let candidate = trimmed.hasPrefix("@") ? String(trimmed.dropFirst()) : trimmed
+        if candidate.range(of: #"^[A-Za-z0-9_.-]{2,60}$"#, options: .regularExpression) != nil {
+            return (candidate, nil)
+        }
+        return (nil, nil)
+    }
 }
 
 public struct ResolvedChannel: Codable, Equatable, Sendable {
@@ -99,18 +137,52 @@ public enum ChannelFilter {
 public struct LibraryState: Codable, Equatable, Sendable {
     public private(set) var favorites: [String] = []
     public private(set) var recent: [String] = []
+    public private(set) var customChannels: [ChannelSeed] = []
     public init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case favorites, recent, customChannels
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        favorites = try container.decodeIfPresent([String].self, forKey: .favorites) ?? []
+        recent = try container.decodeIfPresent([String].self, forKey: .recent) ?? []
+        customChannels = try container.decodeIfPresent([ChannelSeed].self, forKey: .customChannels) ?? []
+    }
 
     public static func restore(from data: Data?) -> Self {
         guard let data, var state = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
         state.favorites = unique(state.favorites)
         state.recent = Array(unique(state.recent).prefix(20))
+        var seenIDs = Set<String>()
+        var seenYouTubeIDs = Set<String>()
+        state.customChannels = state.customChannels.filter { channel in
+            let idOK = seenIDs.insert(channel.id.lowercased()).inserted
+            let ytOK = channel.youtubeChannelID.map { seenYouTubeIDs.insert($0).inserted } ?? true
+            return idOK && ytOK
+        }
         return state
     }
 
     public mutating func setFavorite(_ id: String, enabled: Bool) {
         favorites.removeAll { $0 == id }
         if enabled { favorites.append(id) }
+    }
+    public mutating func clearFavorites() {
+        favorites = []
+    }
+    public mutating func addCustomChannel(_ channel: ChannelSeed) {
+        customChannels.removeAll {
+            $0.id.caseInsensitiveCompare(channel.id) == .orderedSame
+                || ($0.youtubeChannelID != nil && $0.youtubeChannelID == channel.youtubeChannelID)
+        }
+        customChannels.append(channel)
+    }
+    public mutating func removeCustomChannel(id: String) {
+        customChannels.removeAll { $0.id == id }
+        favorites.removeAll { $0 == id }
+        recent.removeAll { $0 == id }
     }
     public mutating func moveFavorites(from indices: IndexSet, to destination: Int) {
         let moving = indices.sorted().compactMap { favorites.indices.contains($0) ? favorites[$0] : nil }

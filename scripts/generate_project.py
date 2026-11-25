@@ -36,6 +36,7 @@ def generate_base():
         elif path.suffix == ".html": kind = "text.html"
         elif path.suffix == ".js": kind = "sourcecode.javascript"
         elif path.suffix == ".json": kind = "text.json"
+        elif path.suffix == ".xcstrings": kind = "text.json.xcstrings"
         elif path.suffix == ".xcprivacy": kind = "text.xml"
         else: continue
         file_id = add("file:" + relative, f"isa = PBXFileReference; lastKnownFileType = {kind}; path = {quote(relative)}; sourceTree = SOURCE_ROOT;")
@@ -62,7 +63,7 @@ def generate_base():
     project_list = add("project-configs", f"isa = XCConfigurationList; buildConfigurations = {array(project_configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;")
     target_list = add("target-configs", f"isa = XCConfigurationList; buildConfigurations = {array(target_configs)}; defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;")
     target = add("target", f"isa = PBXNativeTarget; buildConfigurationList = {target_list}; buildPhases = {array([validation,sources,frameworks,resources])}; buildRules = (); dependencies = (); name = NewsLive; packageProductDependencies = {array([dependency])}; productName = NewsLive; productReference = {product}; productType = \"com.apple.product-type.application\";")
-    project = add("project", f"isa = PBXProject; attributes = {{ BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 1620; TargetAttributes = {{ {target} = {{ CreatedOnToolsVersion = 16.2; }}; }}; }}; buildConfigurationList = {project_list}; compatibilityVersion = \"Xcode 14.0\"; developmentRegion = \"zh-Hant\"; hasScannedForEncodings = 0; knownRegions = (\"zh-Hant\", en, Base); mainGroup = {main_group}; packageReferences = {array([package])}; productRefGroup = {product_group}; projectDirPath = \"\"; projectRoot = \"\"; targets = {array([target])};")
+    project = add("project", f"isa = PBXProject; attributes = {{ BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 1620; TargetAttributes = {{ {target} = {{ CreatedOnToolsVersion = 16.2; }}; }}; }}; buildConfigurationList = {project_list}; compatibilityVersion = \"Xcode 14.0\"; developmentRegion = \"zh-Hant\"; hasScannedForEncodings = 0; knownRegions = (\"zh-Hant\", \"zh-Hans\", en, Base); mainGroup = {main_group}; packageReferences = {array([package])}; productRefGroup = {product_group}; projectDirPath = \"\"; projectRoot = \"\"; targets = {array([target])};")
     PROJECT.mkdir(exist_ok=True)
     (PROJECT / "project.pbxproj").write_text("// !$*UTF8*$!\n{\n\tarchiveVersion = 1;\n\tclasses = {};\n\tobjectVersion = 56;\n\tobjects = {\n" + "\n".join(objects) + f"\n\t}};\n\trootObject = {project};\n}}\n", encoding="utf-8")
     schemes = PROJECT / "xcshareddata/xcschemes"

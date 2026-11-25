@@ -1,6 +1,11 @@
 import NewsCore
 import SwiftUI
 import WebKit
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 struct YouTubeSignInView: View {
     @Environment(\.dismiss) private var dismiss
@@ -16,7 +21,10 @@ struct YouTubeSignInView: View {
                 VStack(spacing: 4) {
                     Text(host).font(.footnote)
                     Text("登入狀態儲存在本機，可於設定清除。").font(.caption)
-                }.foregroundStyle(.secondary).padding(.vertical, 6)
+                }
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 6)
+
                 if loadFailed {
                     VStack(spacing: 8) {
                         Text("無法載入登入頁面").font(.subheadline).foregroundStyle(.secondary)
@@ -29,6 +37,7 @@ struct YouTubeSignInView: View {
                 } else if loading {
                     ProgressView("正在連線至 Google…").padding(8)
                 }
+
                 SignInWebView(onStart: {
                     loadFailed = false
                     loading = true
@@ -41,18 +50,27 @@ struct YouTubeSignInView: View {
                 }) {
                     onSignedIn()
                     dismiss()
-                }.id(attempt)
+                }
+                .id(attempt)
             }
-            .navigationTitle("Google 登入").navigationBarTitleDisplayMode(.inline)
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 620)
+            #endif
+            .navigationTitle("Google 登入")
+            #if !os(macOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("返回") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("返回") { dismiss() }
+                }
             }
         }
         .onAppear { PlaybackDiagnostics.shared.record("youtube_sign_in_opened") }
     }
 }
 
-private struct SignInWebView: UIViewRepresentable {
+private struct SignInWebView: NativePlayerRepresentable {
     let onStart: () -> Void
     let onHost: (String) -> Void
     let onFailure: () -> Void
@@ -60,7 +78,17 @@ private struct SignInWebView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(view: self) }
 
-    func makeUIView(context: Context) -> WKWebView {
+    #if os(macOS)
+    func makeNSView(context: Context) -> WKWebView { makeWebView(context: context) }
+    func updateNSView(_ nsView: WKWebView, context: Context) {}
+    static func dismantleNSView(_ nsView: WKWebView, coordinator: Coordinator) { dismantle(nsView, coordinator: coordinator) }
+    #else
+    func makeUIView(context: Context) -> WKWebView { makeWebView(context: context) }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) { dismantle(uiView, coordinator: coordinator) }
+    #endif
+
+    private func makeWebView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = PlayerWebData.store
         let webView = WKWebView(frame: .zero, configuration: configuration)
@@ -72,9 +100,7 @@ private struct SignInWebView: UIViewRepresentable {
         return webView
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {}
-
-    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+    private static func dismantle(_ webView: WKWebView, coordinator: Coordinator) {
         coordinator.webView = nil
         coordinator.check?.cancel()
         coordinator.loadTimeout?.cancel()

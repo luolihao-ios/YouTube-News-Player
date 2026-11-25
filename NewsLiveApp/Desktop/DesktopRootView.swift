@@ -1,231 +1,400 @@
 import SwiftUI
 import NewsCore
 
-/// macOS 与 visionOS 在原窗口内切换完整播放页面。
+private enum SidebarItem: Hashable {
+    case home
+    case channels
+    case favorites
+    case category(ChannelCategory)
+    case settings
+}
+
+/// macOS 與 visionOS 雙欄即時直播介面（參考 012.tw/tool-tv）：左側原位播放器，右側電視台列表，點選即播不切換頁。
 struct DesktopRootView: View {
     @EnvironmentObject private var store: NewsStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("historyEnabled") private var historyEnabled = false
+    @State private var sidebarItem: SidebarItem? = .home
+    @State private var showingAddChannel = false
 
-    private var selection: Binding<AppTab?> {
-        Binding(get: { store.selectedTab }, set: {
-            if let value = $0 {
-                store.search = ""; store.selectedCategory = nil; store.selectedTab = value
-            }
-        })
+    private var baseChannels: [ChannelSeed] {
+        let source = store.selectedTab == .favorites ? store.favoriteChannels : store.channels
+        return ChannelFilter.apply(source, query: store.search, category: store.selectedCategory)
+    }
+
+    private var visibleChannels: [ChannelSeed] {
+        store.orderedChannels(baseChannels)
     }
 
     var body: some View {
-        Group {
-            if let channel = store.activeChannel {
-                DesktopPlayerView(channel: channel).id(channel.id)
+        NavigationSplitView {
+            List(selection: $sidebarItem) {
+                Section {
+                    Label("即時直播", systemImage: "play.tv").tag(SidebarItem.home)
+                    Label("所有頻道", systemImage: "square.grid.2x2").tag(SidebarItem.channels)
+                    Label("我的收藏", systemImage: "heart").tag(SidebarItem.favorites)
+                }
+                Section("探索分類") {
+                    ForEach(ChannelCategory.allCases) { category in
+                        Label(category.localizedTitle, systemImage: category.symbol)
+                            .tag(SidebarItem.category(category))
+                    }
+                }
+                Section {
+                    Label("設定", systemImage: "gearshape").tag(SidebarItem.settings)
+                }
+            }
+            .listStyle(.sidebar)
+            .navigationTitle("YouTubeNewsLive")
+            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 260)
+            .safeAreaInset(edge: .bottom) {
+                Label("透過 YouTube 官方播放器收看", systemImage: "play.rectangle")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(14)
+            }
+        } detail: {
+            if sidebarItem == .settings || store.selectedTab == .settings {
+                DesktopSettingsView()
             } else {
-                libraryNavigation
+                liveWorkspace
+            }
+        }
+        .overlay(alignment: .top) {
+            if let message = store.toastMessage {
+                ToastBanner(message: message)
+                    .padding(.top, 12)
             }
         }
         .tint(Color.newsRed)
+        .onChange(of: sidebarItem) { _, item in
+            guard let item else { return }
+            switch item {
+            case .home:
+                store.selectedTab = .home
+                store.selectedCategory = nil
+                store.search = ""
+            case .channels:
+                store.selectedTab = .channels
+                store.selectedCategory = nil
+                store.search = ""
+            case .favorites:
+                store.selectedTab = .favorites
+                store.selectedCategory = nil
+                store.search = ""
+            case .category(let category):
+                store.selectedTab = .channels
+                store.selectedCategory = category
+                store.search = ""
+                Task { await store.refreshCategoryIfNeeded(category) }
+            case .settings:
+                store.selectedTab = .settings
+            }
+        }
+        .onChange(of: store.selectedTab) { _, tab in
+            switch tab {
+            case .home:
+                if sidebarItem != .home { sidebarItem = .home }
+            case .channels:
+                if let cat = store.selectedCategory {
+                    sidebarItem = .category(cat)
+                } else {
+                    sidebarItem = .channels
+                }
+            case .favorites:
+                sidebarItem = .favorites
+            case .settings:
+                sidebarItem = .settings
+            }
+        }
+        .sheet(isPresented: $showingAddChannel) {
+            AddChannelSheet { input, category in
+                _ = try await store.addCustomChannel(input: input, category: category)
+            }
+        }
         .task { await store.bootstrap() }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { store.expireCache() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                store.expireCache()
+            } else {
+                PlayerSession.pauseCurrent()
+            }
+        }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
             if scenePhase == .active { store.expireCache() }
         }
     }
 
-    private var libraryNavigation: some View {
-        NavigationSplitView {
-            List(selection: selection) {
-                Section {
-                    Label("首頁", systemImage: "house").tag(AppTab.home)
-                    Label("所有頻道", systemImage: "square.grid.2x2").tag(AppTab.channels)
-                    Label("我的收藏", systemImage: "heart").tag(AppTab.favorites)
+    private var detailTitle: String {
+        switch sidebarItem {
+        case .favorites: return String(localized: "我的收藏")
+        case .category(let cat): return cat.localizedTitle
+        case .channels: return String(localized: "所有頻道")
+        default: return String(localized: "即時直播")
+        }
+    }
+
+    private var liveWorkspace: some View {
+        HStack(spacing: 0) {
+            DesktopPlayerView(channel: store.activeChannel, availableChannels: visibleChannels)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(colorScheme == .dark ? Color.newsPlayerBackdrop : Color.newsBackground)
+
+            Divider()
+
+            stationSidebar
+                .frame(minWidth: 310, idealWidth: 360, maxWidth: 400)
+                .background(Color.newsSurface)
+        }
+        .navigationTitle(detailTitle)
+        .searchable(text: $store.search, prompt: "搜尋頻道名稱")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    showingAddChannel = true
+                } label: {
+                    Label("新增頻道", systemImage: "plus")
                 }
-                Section("探索分類") {
-                    ForEach(ChannelCategory.allCases) { category in
-                        Button { store.browse(category) } label: {
-                            Label(category.rawValue, systemImage: category.symbol)
-                        }.buttonStyle(.plain)
+
+                Button {
+                    Task { await store.refresh(Array(visibleChannels.prefix(4)), force: true) }
+                } label: {
+                    Label("更新直播", systemImage: "arrow.clockwise")
+                }
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(!store.loading.isEmpty || !AppConfiguration.isConfigured)
+            }
+        }
+    }
+
+    private var stationSidebar: some View {
+        VStack(spacing: 10) {
+            if let error = store.catalogError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(Color.newsRed)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.newsRed.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            }
+            if !AppConfiguration.isConfigured {
+                Label("YouTube 服務尚未設定，目前僅顯示目錄與收藏。", systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.newsBackground, in: RoundedRectangle(cornerRadius: 10))
+            }
+
+            LiveSummaryBanner(
+                totalCount: store.channels.count,
+                liveCount: store.liveChannels.count,
+                lastUpdated: store.latestUpdatedAt
+            )
+
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) { store.liveOnly.toggle() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(store.liveOnly ? .white : Color.newsLiveCoral)
+                            .frame(width: 6, height: 6)
+                        Text("僅看直播")
+                    }
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .foregroundStyle(store.liveOnly ? .white : .primary)
+                    .background(store.liveOnly ? Color.newsRed : Color.newsInput, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Menu {
+                    ForEach(ChannelSortOrder.allCases) { option in
+                        Button {
+                            store.sortOrder = option
+                        } label: {
+                            if store.sortOrder == option {
+                                Label(option.localizedTitle, systemImage: "checkmark")
+                            } else {
+                                Text(option.localizedTitle)
+                            }
+                        }
+                    }
+                } label: {
+                    Label(store.sortOrder.localizedTitle, systemImage: "arrow.up.arrow.down")
+                        .font(.caption.weight(.medium))
+                }
+                .menuStyle(.borderlessButton)
+
+                Spacer()
+
+                Text("\(visibleChannels.count) 台")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            if historyEnabled && !store.recentChannels.isEmpty && sidebarItem == .home {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        Text("最近")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        ForEach(Array(store.recentChannels.prefix(5))) { recent in
+                            Button {
+                                store.activeChannel = recent
+                            } label: {
+                                HStack(spacing: 4) {
+                                    ChannelAvatar(channel: recent, url: store.thumbnailURL(for: recent), size: 16)
+                                    Text(recent.name).font(.caption2).lineLimit(1)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    store.activeChannel?.id == recent.id ? Color.newsRed.opacity(0.15) : Color.newsInput,
+                                    in: Capsule()
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
-                Section {
-                    Label("設定", systemImage: "gearshape").tag(AppTab.settings)
-                }
             }
-            .listStyle(.sidebar)
-            .navigationTitle("YouTubeNewsLive")
-            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
-            .safeAreaInset(edge: .bottom) {
-                Label("透過 YouTube 官方播放器收看", systemImage: "play.rectangle")
-                    .font(.caption2).foregroundStyle(.secondary).padding(16)
-            }
-        } detail: {
-            if store.selectedTab == .settings {
-                DesktopSettingsView()
-            } else {
-                libraryContent
-            }
-        }
-    }
 
-    private var title: String {
-        switch store.selectedTab {
-        case .home: return "全球時事，一眼掌握"
-        case .channels: return "所有頻道"
-        case .favorites: return "我的收藏"
-        case .settings: return "設定"
-        }
-    }
-    private var visible: [ChannelSeed] {
-        ChannelFilter.apply(store.selectedTab == .favorites ? store.favoriteChannels : store.channels,
-                            query: store.search, category: store.selectedCategory)
-    }
-    private var isHome: Bool { store.selectedTab == .home && store.search.isEmpty && store.selectedCategory == nil }
+            Divider()
 
-    private var libraryContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(title).font(.largeTitle.bold())
-                    Text(store.selectedTab == .favorites ? "把在意的視角，留在身邊。" : "從熟悉的頻道出發，看見世界的每個角度。")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                categoryPicker
-                if let error = store.catalogError { notice(error, symbol: "exclamationmark.triangle") }
-                if !AppConfiguration.isConfigured {
-                    notice("YouTube 服務尚未設定。目前可瀏覽頻道、管理收藏，或前往 YouTube 收看。", symbol: "info.circle")
-                }
-                if isHome, let featured = store.liveChannels.first ?? store.channels.first {
-                    featuredCard(featured)
-                }
-                if visible.isEmpty {
-                    ContentUnavailableView(store.selectedTab == .favorites && store.search.isEmpty ? "尚未收藏頻道" : "沒有符合的頻道",
-                                           systemImage: store.selectedTab == .favorites ? "heart" : "magnifyingglass",
-                                           description: Text("調整搜尋或分類，或在頻道卡片上點擊愛心加入收藏。"))
-                        .frame(minHeight: 260)
-                } else {
-                    grid(visible, title: isHome ? "精選新聞頻道" : "\(visible.count) 個頻道")
-                }
-                if isHome && historyEnabled && !store.recentChannels.isEmpty {
-                    grid(Array(store.recentChannels.prefix(6)), title: "最近觀看")
-                }
-                Text("獨立新聞頻道整理工具・影音、廣告與播放控制由 YouTube 提供")
-                    .font(.caption).foregroundStyle(.tertiary).frame(maxWidth: .infinity).padding(.vertical, 8)
-            }.padding(28).frame(maxWidth: 1300, alignment: .leading).frame(maxWidth: .infinity)
-        }
-        .background(Color.newsBackground)
-        .navigationTitle(store.selectedTab == .home ? "首頁" : title)
-        .searchable(text: $store.search, prompt: "搜尋頻道、地區或主題")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { Task { await store.refresh(Array(visible.prefix(3)), force: true) } } label: {
-                    Label("更新直播", systemImage: "arrow.clockwise")
-                }.disabled(!store.loading.isEmpty || !AppConfiguration.isConfigured)
-            }
-        }
-    }
-
-    private var categoryPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                categoryButton("全部", category: nil)
-                ForEach(ChannelCategory.allCases) { category in categoryButton(category.rawValue, category: category) }
-            }.padding(.vertical, 2)
-        }
-    }
-    private func categoryButton(_ title: String, category: ChannelCategory?) -> some View {
-        Button { store.selectedCategory = category } label: {
-            Text(title).font(.subheadline.weight(.medium)).padding(.horizontal, 15).padding(.vertical, 9)
-                .foregroundStyle(store.selectedCategory == category ? Color.white : Color.primary)
-                .background(store.selectedCategory == category ? Color.newsRed : Color.newsSurface, in: Capsule())
-        }.buttonStyle(.plain).accessibilityAddTraits(store.selectedCategory == category ? .isSelected : [])
-    }
-    private func grid(_ channels: [ChannelSeed], title: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(.title2.bold())
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 380), spacing: 18)], spacing: 18) {
-                ForEach(channels) { channel in
-                    DesktopChannelCard(channel: channel)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(visibleChannels) { channel in
+                        DesktopStationRow(
+                            channel: channel,
+                            isSelected: store.activeChannel?.id == channel.id
+                        ) {
+                            store.activeChannel = channel
+                        }
                         .contextMenu {
-                            Button(store.isFavorite(channel) ? "取消收藏" : "加入收藏", systemImage: store.isFavorite(channel) ? "heart.slash" : "heart") { store.toggleFavorite(channel) }
+                            Button(store.isFavorite(channel) ? "取消收藏" : "加入收藏",
+                                   systemImage: store.isFavorite(channel) ? "heart.slash" : "heart") {
+                                store.toggleFavorite(channel)
+                            }
                             if store.selectedTab == .favorites,
                                let index = store.favoriteChannels.firstIndex(where: { $0.id == channel.id }) {
                                 Button("移到最前", systemImage: "arrow.up.to.line") {
                                     store.moveFavorites(from: IndexSet(integer: index), to: 0)
-                                }.disabled(index == 0)
+                                }
+                                .disabled(index == 0)
                             }
                             ShareLink(item: channel.channelURL)
                             Link("在 YouTube 開啟", destination: channel.channelURL)
+                            if store.isCustomChannel(channel) {
+                                Button("移除自訂頻道", systemImage: "trash", role: .destructive) {
+                                    store.removeCustomChannel(channel)
+                                }
+                            }
                         }
+                        Divider().opacity(0.35)
+                    }
+
+                    if visibleChannels.isEmpty {
+                        ContentUnavailableView(
+                            store.selectedTab == .favorites && store.search.isEmpty ? "尚未收藏頻道" : "沒有符合的頻道",
+                            systemImage: store.selectedTab == .favorites ? "heart" : "magnifyingglass",
+                            description: Text("調整搜尋或篩選條件，或點擊頻道旁的愛心加入收藏。")
+                        )
+                        .padding(.vertical, 40)
+                    }
                 }
             }
         }
-    }
-    private func notice(_ text: String, symbol: String) -> some View {
-        Label(text, systemImage: symbol).font(.subheadline).foregroundStyle(.secondary)
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.newsSurface, in: RoundedRectangle(cornerRadius: 14))
-    }
-    private func featuredCard(_ channel: ChannelSeed) -> some View {
-        Button { store.open(channel) } label: {
-            HStack(spacing: 24) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Label(store.liveChannels.contains(channel) ? "正在直播・YouTube" : "今日精選", systemImage: "dot.radiowaves.left.and.right")
-                        .font(.caption.weight(.semibold))
-                    Text(channel.name).font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    Text(store.snapshots[channel.id]?.videos.first?.title ?? channel.subtitle)
-                        .font(.subheadline).lineLimit(2).foregroundStyle(.white.opacity(0.8))
-                    Label("查看直播", systemImage: "play.fill").font(.subheadline.bold()).padding(.top, 6)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "globe.asia.australia.fill").font(.system(size: 110, weight: .ultraLight))
-                    .foregroundStyle(.white.opacity(0.18)).accessibilityHidden(true)
-            }.foregroundStyle(.white).padding(30).frame(maxWidth: .infinity, minHeight: 220, alignment: .leading)
-                .background(LinearGradient(colors: [Color(newsHex: channel.color), Color(newsHex: "15283E")], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
-        }.buttonStyle(.plain)
+        .padding(14)
     }
 }
 
-private struct DesktopChannelCard: View {
+private struct DesktopStationRow: View {
     @EnvironmentObject private var store: NewsStore
+    @Environment(\.colorScheme) private var colorScheme
     let channel: ChannelSeed
+    let isSelected: Bool
+    let onSelect: () -> Void
+
     private var snapshot: ChannelSnapshot? { store.snapshots[channel.id] }
+    private var liveVideo: LiveVideo? { snapshot?.videos.first }
+    private var isLiveNow: Bool { snapshot?.isFresh == true && liveVideo != nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button { store.open(channel) } label: {
-                VStack(alignment: .leading, spacing: 14) {
-                    ZStack(alignment: .bottomLeading) {
-                        LinearGradient(colors: [Color(newsHex: channel.color), Color(newsHex: "192639")], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        if let url = snapshot?.videos.first?.thumbnailURL {
-                            AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
-                        } else {
-                            Image(systemName: channel.category.symbol).font(.system(size: 65, weight: .ultraLight))
-                                .foregroundStyle(.white.opacity(0.22)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing).padding(20)
+        HStack(spacing: 10) {
+            Button(action: onSelect) {
+                HStack(spacing: 10) {
+                    ChannelAvatar(channel: channel, url: store.thumbnailURL(for: channel), size: 36)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(channel.name)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(channel.category.localizedTitle)
+                                .foregroundStyle(.secondary)
+                            Text("·").foregroundStyle(.tertiary)
+                            if store.loading.contains(channel.id) {
+                                ProgressView().controlSize(.mini)
+                                Text("查詢中…").foregroundStyle(.secondary)
+                            } else if isLiveNow {
+                                Circle().fill(Color.newsLiveCoral).frame(width: 6, height: 6)
+                                Text(liveVideo?.viewerText ?? String(localized: "直播中"))
+                                    .foregroundStyle(Color.newsLiveCoral)
+                            } else {
+                                Text(store.statusText(channel))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
-                        LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
-                        HStack {
-                            Text(channel.monogram).font(.headline.bold())
-                            Spacer()
-                            Image(systemName: "play.circle.fill").font(.title)
-                        }.foregroundStyle(.white).padding(16)
-                    }.frame(height: 142).clipped()
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(channel.name).font(.headline).foregroundStyle(.primary)
-                        Text(channel.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2).frame(height: 32, alignment: .top)
-                    }.padding(.horizontal, 16)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            HStack(spacing: 8) {
-                if store.loading.contains(channel.id) { ProgressView().controlSize(.small) }
-                Circle().fill(snapshot?.isFresh == true && snapshot?.videos.isEmpty == false ? Color.newsRed : Color.secondary.opacity(0.4)).frame(width: 6, height: 6)
-                Text(store.statusText(channel)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                Spacer(minLength: 0)
-                Button { store.toggleFavorite(channel) } label: {
-                    Image(systemName: store.isFavorite(channel) ? "heart.fill" : "heart")
-                        .foregroundStyle(store.isFavorite(channel) ? Color.newsRed : Color.secondary).padding(7)
-                }.buttonStyle(.plain).accessibilityLabel(store.isFavorite(channel) ? "取消收藏\(channel.name)" : "收藏\(channel.name)")
-            }.padding(.horizontal, 12).padding(.vertical, 9)
-        }.background(Color.newsSurface, in: RoundedRectangle(cornerRadius: 17))
-            .clipShape(RoundedRectangle(cornerRadius: 17))
-            .overlay { RoundedRectangle(cornerRadius: 17).stroke(.primary.opacity(0.04), lineWidth: 1) }
+                        .font(.caption2)
+                        .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if let liveVideo {
+                        CachedAsyncImage(url: liveVideo.thumbnailURL, contentMode: .fill) {
+                            Color.gray.opacity(0.15)
+                        }
+                        .frame(width: 72, height: 40)
+                        .clipped()
+                        .overlay(alignment: .bottomTrailing) {
+                            LiveStatusPill(cached: snapshot?.isFresh != true).padding(2)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button { store.toggleFavorite(channel) } label: {
+                Image(systemName: store.isFavorite(channel) ? "heart.fill" : "heart")
+                    .font(.subheadline)
+                    .foregroundStyle(store.isFavorite(channel) ? Color.newsRed : Color.secondary)
+                    .padding(6)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(store.isFavorite(channel) ? "取消收藏\(channel.name)" : "收藏\(channel.name)")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            isSelected
+                ? (colorScheme == .dark ? Color.newsCyan.opacity(0.14) : Color.newsRed.opacity(0.08))
+                : Color.clear,
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .overlay(alignment: .leading) {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(colorScheme == .dark ? Color.newsCyan : Color.newsRed)
+                    .frame(width: 3.5)
+                    .padding(.vertical, 4)
+            }
+        }
     }
 }
