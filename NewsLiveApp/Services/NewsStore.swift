@@ -33,7 +33,7 @@ private enum CustomChannelError: LocalizedError {
     }
 }
 
-private struct CachedIdentity: Codable {
+struct CachedIdentity: Codable {
     let channel: ResolvedChannel
     let resolvedAt: Date
 
