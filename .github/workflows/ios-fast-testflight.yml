@@ -1,0 +1,76 @@
+name: iOS TestFlight 快速内测
+
+on:
+  workflow_dispatch:
+    inputs:
+      attach_store_build:
+        description: 上传后是否等待 Apple 处理并关联到商店草稿（仅内测可保持 false）
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: youtubenewslive-app-store
+  cancel-in-progress: false
+
+jobs:
+  ios-fast-testflight:
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      BUNDLE_ID: com.luolihao.newslive
+      RELEASE_STAGE: testflight
+      IOS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.IOS_SIGNING_CERTIFICATE_BASE64 }}
+      IOS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.IOS_SIGNING_CERTIFICATE_PASSWORD }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      FEED_BASE_URL: ${{ vars.FEED_BASE_URL }}
+      PRIVACY_POLICY_URL: ${{ vars.PRIVACY_POLICY_URL }}
+      SUPPORT_URL: ${{ vars.SUPPORT_URL }}
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安装校验与发布依赖
+        run: |
+          python -m pip install 'PyJWT[crypto]==2.10.1'
+          python -m pip install --target .test-tools -r requirements-dev.txt
+      - name: 快速静态与脚本测试
+        run: |
+          node --test tests/*.test.mjs
+          python -m unittest discover -s tests -p 'test_*.py'
+          python scripts/verify_project.py
+      - name: 读取应用信息与下一构建号
+        id: apple
+        run: python scripts/appstore.py inspect
+      - name: 确认存在 App Store Connect 记录
+        if: steps.apple.outputs.record_ready != 'true'
+        run: |
+          echo '没有本 Bundle 的 App Store Connect 记录，停止上传。'
+          exit 1
+      - name: 打包、签名并上传 iOS 到 TestFlight
+        env:
+          APP_STORE_ID: ${{ steps.apple.outputs.app_id }}
+          BUILD_NUMBER: ${{ steps.apple.outputs.build_number }}
+        run: python scripts/apple_release.py --platform ios
+      - name: 等待 Apple 处理并关联商店草稿（可选）
+        if: inputs.attach_store_build == true
+        env:
+          APP_STORE_ID: ${{ steps.apple.outputs.app_id }}
+          BUILD_NUMBER: ${{ steps.apple.outputs.build_number }}
+        run: python scripts/attach_store_builds.py --platform ios --timeout 900
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: YouTubeNewsLive-ios-fast-testflight-报告
+          path: build/apple-report
+          if-no-files-found: ignore
+          retention-days: 7
