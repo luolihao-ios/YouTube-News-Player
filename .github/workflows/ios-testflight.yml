@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: inspect/prepare 只读；metadata 填写资料；release 签名上传
+        description: inspect/prepare 只读；metadata 填写资料；release 完整三平台校验与绑定；fast-ios 仅快速上传 iOS TestFlight
         type: choice
         default: inspect
-        options: [inspect, prepare, metadata, release]
+        options: [inspect, prepare, metadata, release, fast-ios]
       platform:
         description: 仅处理选定平台；all 不包含 tvOS
         type: choice
@@ -60,7 +60,7 @@ jobs:
         id: apple
         run: python scripts/appstore.py inspect
       - name: 确认写入或发布具有实际应用记录
-        if: steps.apple.outputs.record_ready != 'true' && (inputs.operation == 'metadata' || inputs.operation == 'release')
+        if: steps.apple.outputs.record_ready != 'true' && (inputs.operation == 'metadata' || inputs.operation == 'release' || inputs.operation == 'fast-ios')
         run: |
           echo '没有本 Bundle 的 App Store Connect 记录，停止资料写入或上传。'
           exit 1
@@ -79,7 +79,7 @@ jobs:
 
   archive-upload:
     needs: [verify, prepare]
-    if: inputs.operation == 'release' && needs.prepare.outputs.record_ready == 'true'
+    if: "!cancelled() && (inputs.operation == 'release' || inputs.operation == 'fast-ios') && needs.prepare.result == 'success' && needs.prepare.outputs.record_ready == 'true' && (needs.verify.result == 'success' || (inputs.operation == 'fast-ios' && needs.verify.result == 'skipped'))"
     strategy:
       fail-fast: false
       matrix:
