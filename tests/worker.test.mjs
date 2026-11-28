@@ -149,3 +149,21 @@ test('/v1/resolve validates input and returns channel identity', async () => {
   assert.equal(json.id, 'UC16niRr50-MSBwiO3YDb3RA');
   assert.equal(json.title, 'BBC News');
 });
+
+test('/privacy and /support return localized HTML pages without requiring API key', async () => {
+  const privacy = await handleRequest(new Request('https://worker.test/privacy'), {}, {});
+  assert.equal(privacy.status, 200);
+  assert.match(privacy.headers.get('content-type') || '', /text\/html/i);
+  const privacyBody = await privacy.text();
+  assert.match(privacyBody, /YouTubeNewsLive/);
+  assert.match(privacyBody, /隐私政策/);
+  assert.match(privacyBody, /luolihao1234@gmail\.com/);
+
+  const support = await handleRequest(new Request('https://worker.test/support'), {}, {});
+  assert.equal(support.status, 200);
+  assert.match(support.headers.get('content-type') || '', /text\/html/i);
+  const supportBody = await support.text();
+  assert.match(supportBody, /Support/i);
+  assert.match(supportBody, /技术支持/);
+  assert.match(supportBody, /luolihao1234@gmail\.com/);
+});

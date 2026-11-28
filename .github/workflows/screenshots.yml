@@ -70,7 +70,7 @@ jobs:
   capture:
     if: inputs.source_run_id == ''
     needs: selection
-    runs-on: ${{ matrix.platform == 'visionos' && 'macos-26' || 'macos-26-intel' }}
+    runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -78,6 +78,7 @@ jobs:
         platform: ${{ fromJSON(needs.selection.outputs.platforms) }}
     env:
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      FEED_BASE_URL: ${{ vars.FEED_BASE_URL }}
       APP_STORE_ID: '6830361548'
       PRIVACY_POLICY_URL: ${{ vars.PRIVACY_POLICY_URL }}
       SUPPORT_URL: ${{ vars.SUPPORT_URL }}

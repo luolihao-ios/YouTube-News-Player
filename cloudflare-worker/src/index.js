@@ -25,6 +25,124 @@ function jsonResponse(payload, { status = 200, cacheSeconds = 0 } = {}) {
   return new Response(JSON.stringify(payload), { status, headers });
 }
 
+function htmlResponse(html, { status = 200, cacheSeconds = 3600 } = {}) {
+  return new Response(html, {
+    status,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': `public, max-age=${cacheSeconds}`,
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+function renderDocPage({ title, subtitle, bodyHtml }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title} - YouTubeNewsLive</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #f6f7f9; --card: #ffffff; --text: #14171a; --muted: #5c6670; --border: #e1e5ea; --accent: #c81e1e; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f1115; --card: #181c23; --text: #eef1f4; --muted: #9aa4b2; --border: #2a313d; --accent: #ff4d4d; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans TC", sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    main { max-width: 820px; margin: 0 auto; padding: 32px 18px 56px; }
+    header { margin-bottom: 24px; }
+    .brand { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; margin-bottom: 16px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    p, li { margin: 6px 0; font-size: 15px; }
+    ul { padding-left: 20px; margin: 8px 0; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    nav { margin-top: 24px; display: flex; gap: 16px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">YouTubeNewsLive</div>
+      <h1>${title}</h1>
+      <p class="subtitle">${subtitle}</p>
+    </header>
+    ${bodyHtml}
+    <nav>
+      <a href="/privacy">Privacy Policy / 隐私政策 / 隱私權政策</a>
+      <a href="/support">Support / 技术支持 / 技術支援</a>
+    </nav>
+  </main>
+</body>
+</html>`;
+}
+
+function renderPrivacyHtml() {
+  return renderDocPage({
+    title: 'Privacy Policy / 隐私政策 / 隱私權政策',
+    subtitle: 'Effective Date / 生效日期: 2026-11-28 · App: YouTubeNewsLive (com.luolihao.newslive)',
+    bodyHtml: `
+    <section class="card">
+      <h2>English</h2>
+      <p><strong>YouTubeNewsLive</strong> is a multi-platform live news channel guide for iOS, iPadOS, macOS, and visionOS. We respect your privacy and collect as little information as possible.</p>
+      <ul>
+        <li><strong>Local Preferences Only:</strong> Your favorite channels, custom channels, language preference, appearance setting, and sleep timer preferences are stored locally on your device. We do not require registration or store personal user profiles on our servers.</li>
+        <li><strong>Live Channel Status Feed:</strong> The app fetches public live-broadcast status and channel metadata through our stateless Cloudflare Worker relay, which queries the YouTube Data API v3 and caches public channel snapshots without tracking individual users.</li>
+        <li><strong>Embedded YouTube Player &amp; Google Sign-In:</strong> Streams are played using the official YouTube embedded player inside Apple's system web view. If you choose to sign in with Google/YouTube to satisfy YouTube playback or age checks, your authentication is handled directly with Google/YouTube inside the web view. YouTubeNewsLive never reads, collects, or stores your Google password or account credentials.</li>
+        <li><strong>Third-Party Policies:</strong> Video playback and sign-in are subject to the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> and <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>.</li>
+        <li><strong>Data Deletion &amp; Contact:</strong> You can clear local channels or web cookies inside App Settings or by deleting the app. For questions, contact <a href="mailto:luolihao1234@gmail.com">luolihao1234@gmail.com</a>.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>简体中文</h2>
+      <p><strong>YouTubeNewsLive</strong> 是一款适用于 iOS、iPadOS、macOS 与 visionOS 的新闻直播频道导视应用。我们重视您的隐私，并遵循最小化数据原则。</p>
+      <ul>
+        <li><strong>仅本地保存设置：</strong>您收藏的频道、自定义频道、界面语言、外观模式与定时关闭设置仅保存在您的设备本地。我们不要求注册独立账号，也不在开发者服务器保存个人画像。</li>
+        <li><strong>公开直播状态服务：</strong>应用通过无状态的 Cloudflare Worker 接口获取公开新闻频道的直播状态与频道元数据（源自 YouTube Data API v3 公开接口缓存），不会跟踪单个用户身份。</li>
+        <li><strong>官方嵌入式播放器与可选登录：</strong>视频通过系统 WebView 中的 YouTube 官方嵌入式播放器播放。当部分频道需要登录 Google/YouTube 账号验证时，登录过程由您在页面中直接与 Google/YouTube 完成；本应用不会获取、读取或保存您的账号密码。</li>
+        <li><strong>第三方条款：</strong>视频播放与登录受 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google 隐私政策</a> 及 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube 服务条款</a> 约束。</li>
+        <li><strong>数据清理与联系我们：</strong>您可在应用设置中清理数据或卸载应用。如有隐私问题，请联系 <a href="mailto:luolihao1234@gmail.com">luolihao1234@gmail.com</a>。</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>繁體中文</h2>
+      <p><strong>YouTubeNewsLive</strong> 是一款適用於 iOS、iPadOS、macOS 與 visionOS 的新聞直播頻道導覽應用，我們致力於最小化資料存取。</p>
+      <ul>
+        <li><strong>僅於裝置本地儲存偏好：</strong>您收藏的頻道、自訂頻道、介面語言與定時關閉設定均儲存在您的裝置本地，我們不於自有伺服器建立個人檔案。</li>
+        <li><strong>公開直播狀態查詢：</strong>應用透過 Cloudflare Worker 快取公開新聞頻道的直播狀態（來源為 YouTube Data API v3 公開資料），不追蹤個人身份。</li>
+        <li><strong>官方嵌入式播放器與帳號登入：</strong>影片透過 YouTube 官方嵌入式播放器播放。若您選擇登入 Google/YouTube 帳號，認證流程僅在系統 WebView 中直接與 Google/YouTube 進行，本應用不會取得或儲存您的密碼。</li>
+        <li><strong>聯絡方式：</strong>如有任何問題，請聯絡 <a href="mailto:luolihao1234@gmail.com">luolihao1234@gmail.com</a>。</li>
+      </ul>
+    </section>`,
+  });
+}
+
+function renderSupportHtml() {
+  return renderDocPage({
+    title: 'Support & Help / 技术支持 / 技術支援',
+    subtitle: 'Need help with YouTubeNewsLive? Find quick answers or reach the developer directly.',
+    bodyHtml: `
+    <section class="card">
+      <h2>Quick Guide / 使用说明</h2>
+      <ul>
+        <li><strong>Watch Immediately / 即时观看：</strong>Open Home to watch the pinned live broadcast at the top, and tap any channel card below to switch streams immediately.</li>
+        <li><strong>Landscape &amp; Fullscreen / 横屏全屏：</strong>Rotate your iPhone to landscape or tap the fullscreen button inside the player to expand video without interrupting active playback.</li>
+        <li><strong>Add Custom Channels / 添加自定义频道：</strong>Go to the Channels tab and enter a YouTube <code>@handle</code>, channel URL, or <code>UC...</code> channel ID.</li>
+        <li><strong>Account Sign-In / 播放器登录提示：</strong>If YouTube asks you to sign in to confirm you are not a bot or for age-restricted broadcasts, use the built-in Sign In option in Settings or before playback.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Contact Support / 联系开发者</h2>
+      <p>Email / 电子邮箱: <a href="mailto:luolihao1234@gmail.com">luolihao1234@gmail.com</a></p>
+      <p>Please include your device model, OS version, and the channel name if reporting a playback issue. / 反馈播放问题时，建议附带设备型号、系统版本与对应频道名称。</p>
+    </section>`,
+  });
+}
+
 function bestThumbnail(thumbnails) {
   if (!thumbnails) return null;
   return thumbnails.maxres?.url ?? thumbnails.high?.url ?? thumbnails.medium?.url ?? thumbnails.default?.url ?? null;
@@ -341,6 +459,14 @@ export async function handleRequest(request, env, ctx, { fetchFn = fetch, cacheS
 
   const url = new URL(request.url);
   const path = url.pathname;
+
+  if (path === '/privacy' || path === '/privacy/') {
+    return htmlResponse(renderPrivacyHtml());
+  }
+
+  if (path === '/support' || path === '/support/') {
+    return htmlResponse(renderSupportHtml());
+  }
 
   if (path === '/health' || path === '/') {
     return jsonResponse({

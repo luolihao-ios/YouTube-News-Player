@@ -17,9 +17,9 @@ import urllib.request
 BUNDLE = 'com.luolihao.newslive'
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = {
-    'en-US': {'name': 'YouTubeNewsLive', 'subtitle': 'Live news. More perspectives.'},
-    'zh-Hans': {'name': 'YouTubeNewsLive', 'subtitle': '即时新闻，掌握世界每一刻'},
-    'zh-Hant': {'name': 'YouTubeNewsLive', 'subtitle': '即時新聞，掌握世界每一刻'},
+    'en-US': {'name': 'YouTubeNewsLive', 'subtitle': 'Live World News & Channels'},
+    'zh-Hans': {'name': 'YouTubeNewsLive', 'subtitle': '全球新闻直播与频道导航'},
+    'zh-Hant': {'name': 'YouTubeNewsLive', 'subtitle': '全球新聞直播與頻道導覽'},
 }
 EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'}
 
@@ -156,24 +156,63 @@ def select_editable_version(versions, platform):
 def version_labels(platform, locale):
     device = platforms()[platform]['name']
     if locale == 'en-US':
-        description = (f'Follow live news on {device} with YouTubeNewsLive. Browse news channels, search for a channel, and keep your favorites close at hand. '
-                       'Switch between live broadcasts to explore different perspectives.\n\n'
-                       'Videos play through the official YouTube embedded player. Availability depends on the broadcaster, your region, and YouTube. '
-                       'An internet connection is required. YouTubeNewsLive is an independent app and is not affiliated with or endorsed by YouTube or the news channels. '
-                       'All video content and trademarks belong to their respective owners.')
-        if platform != 'ios': description += '\n\nUse a native sidebar and a flexible window to browse channels and watch the news.'
-        return {'description':description, 'keywords':'news,live,broadcast,world,channels,headlines,favorites', 'promotionalText':'Explore live news channels and follow the stories that matter to you.'}
+        description = (
+            f'Follow live world news on {device} with YouTubeNewsLive. Designed around an always-ready inline player and clean channel guide, '
+            'you can start watching immediately and switch between live broadcasts with a single tap.\n\n'
+            'Key Features:\n'
+            '• Instant Inline Player: Watch the pinned live stream at the top while browsing channels below, with full-screen and landscape playback support.\n'
+            '• Live Channel Status: Check which international news channels are currently streaming live or recently active.\n'
+            '• Custom Channels & Favorites: Pin your most-watched channels to Favorites, or add any YouTube news channel by @handle, URL, or channel ID.\n'
+            '• Built for Comfort: Switch between English, Simplified Chinese, and Traditional Chinese interfaces, and set a sleep timer before bed.\n\n'
+            'Playback Notice:\n'
+            'All videos play through the official YouTube embedded player. Stream availability depends on the broadcaster, your region, and YouTube. '
+            'An internet connection is required. Some broadcasts may require signing in with your Google/YouTube account inside the player. '
+            'YouTubeNewsLive is an independent app and is not affiliated with or endorsed by YouTube or any news broadcaster. All video content and trademarks belong to their respective owners.'
+        )
+        if platform != 'ios':
+            description += '\n\nDesigned with native desktop sidebar navigation and a flexible multi-pane window for comfortable big-screen news monitoring.'
+        return {
+            'description': description,
+            'keywords': 'news,live,tv,broadcast,world,channels,headlines,favorites,stream',
+            'promotionalText': 'Watch live news streams right at the top, switch channels in a tap, add your own YouTube channels, and follow breaking world coverage.',
+        }
     if locale == 'zh-Hans':
-        description = (f'使用 YouTubeNewsLive，在 {device} 上关注新闻直播。浏览新闻频道、搜索频道、收藏常看的频道，在不同直播间切换，从不同角度了解正在发生的新闻。\n\n'
-                       '视频通过 YouTube 官方嵌入式播放器播放。直播是否可观看取决于频道方、所在地区及 YouTube 服务，需要互联网连接。'
-                       'YouTubeNewsLive 为独立应用，与 YouTube 及新闻频道不存在隶属或官方背书关系。视频内容与商标归各自权利人所有。')
-        if platform != 'ios': description += '\n\n使用原生侧栏与可调整窗口，方便浏览频道和观看新闻。'
-        return {'description':description,'keywords':'新闻,直播,国际,频道,即时,收藏,资讯','promotionalText':'浏览新闻直播频道，收藏常看内容，关注世界正在发生的故事。'}
-    description = (f'使用 YouTubeNewsLive，在 {device} 上關注新聞直播。瀏覽新聞頻道、搜尋頻道、收藏常看的頻道，在不同直播間切換，從不同角度了解正在發生的新聞。\n\n'
-                   '影片透過 YouTube 官方嵌入式播放器播放。直播是否可觀看取決於頻道方、所在地區及 YouTube 服務，需要網際網路連線。'
-                   'YouTubeNewsLive 為獨立應用程式，與 YouTube 及新聞頻道不存在隸屬或官方背書關係。影片內容與商標歸各自權利人所有。')
-    if platform != 'ios': description += '\n\n使用原生側邊欄與可調整視窗，方便瀏覽頻道和觀看新聞。'
-    return {'description':description,'keywords':'新聞,直播,國際,頻道,即時,收藏,資訊','promotionalText':'瀏覽新聞直播頻道，收藏常看內容，關注世界正在發生的故事。'}
+        description = (
+            f'使用 YouTubeNewsLive，在 {device} 上随时关注全球新闻直播。应用采用顶部置顶播放器与下方频道列表的电视导视体验，打开即可观看，点按即可秒切不同直播视角。\n\n'
+            '核心功能：\n'
+            '• 置顶即时播放：边浏览频道列表边观看当前直播，支持横屏全屏与原生播放器控制。\n'
+            '• 直播状态导视：清晰展示主流国际与华语新闻频道的实时开播状态与近期节目。\n'
+            '• 自定义频道与收藏：一键收藏常看频道，并支持通过 @handle、频道链接或频道 ID 添加更多新闻频道。\n'
+            '• 贴心阅读与观看体验：内置简体中文、繁体中文与英文界面切换，支持睡眠定时关闭。\n\n'
+            '播放说明：\n'
+            '所有视频均通过 YouTube 官方嵌入式播放器播放。直播是否可观看取决于频道方设置、所在地区网络条件及 YouTube 服务，需要互联网连接。'
+            '部分直播内容可能需要在播放器内登录 Google/YouTube 账号后观看。YouTubeNewsLive 为独立应用，与 YouTube 及各新闻机构不存在隶属或官方背书关系。视频内容与商标归各自权利人所有。'
+        )
+        if platform != 'ios':
+            description += '\n\n针对桌面与空间计算平台提供原生侧栏导航与可自由调整的多栏窗口，适合同时浏览频道与观看新闻。'
+        return {
+            'description': description,
+            'keywords': '新闻,直播,电视,全球,频道,头条,收藏,财经,国际资讯',
+            'promotionalText': '打开即看置顶直播播放器，点按切换全球新闻频道，支持自定义频道、我的收藏、定时关闭与横屏全屏播放。',
+        }
+    description = (
+        f'使用 YouTubeNewsLive，在 {device} 上隨時關注全球新聞直播。應用採用頂部置頂播放器與下方頻道列表的電視導視體驗，打開即可觀看，點按即可快速切換不同直播視角。\n\n'
+        '核心功能：\n'
+        '• 置頂即時播放：邊瀏覽頻道列表邊觀看目前直播，支援橫向全螢幕與原生播放器控制。\n'
+        '• 直播狀態導視：清晰顯示主流國際與華語新聞頻道的即時開播狀態與近期節目。\n'
+        '• 自訂頻道與收藏：一鍵收藏常看頻道，並支援透過 @handle、頻道連結或頻道 ID 新增更多新聞頻道。\n'
+        '• 貼心閱讀與觀看體驗：內建繁體中文、簡體中文與英文介面切換，支援睡眠定時關閉。\n\n'
+        '播放說明：\n'
+        '所有影片均透過 YouTube 官方嵌入式播放器播放。直播是否可觀看取決於頻道方設定、所在地區網路條件及 YouTube 服務，需要網際網路連線。'
+        '部分直播內容可能需要在播放器內登入 Google/YouTube 帳號後觀看。YouTubeNewsLive 為獨立應用程式，與 YouTube 及各新聞機構不存在隸屬或官方背書關係。影片內容與商標歸各自權利人所有。'
+    )
+    if platform != 'ios':
+        description += '\n\n針對桌面與空間計算平台提供原生側邊欄導覽與可自由調整的多欄視窗，適合同時瀏覽頻道與觀看新聞。'
+    return {
+        'description': description,
+        'keywords': '新聞,直播,電視,全球,頻道,頭條,收藏,財經,國際資訊',
+        'promotionalText': '打開即看置頂直播播放器，點按切換全球新聞頻道，支援自訂頻道、我的收藏、定時關閉與橫向全螢幕播放。',
+    }
 
 def upsert_localizations(api, resource_type, parent_type, parent_id, desired):
     path = f'{parent_type}/{parent_id}/{resource_type}?limit=200'
