@@ -133,6 +133,15 @@ class StoreSetupTests(unittest.TestCase):
         self.assertEqual(len(post_locs), 1)
         self.assertEqual(post_locs[0][2]['data']['attributes']['locale'], 'zh-Hant')
 
+        # Ensure territoryAvailabilities GET passed include=territory
+        ta_gets = [c for c in api.calls if c[0] == 'GET' and 'territoryAvailabilities' in c[1]]
+        self.assertTrue(ta_gets)
+        self.assertIn('include=territory', ta_gets[0][1])
+
+        # Ensure review detail skipped cleanly when contact name/phone absent
+        self.assertEqual(result['platforms']['ios']['review_details']['action'], 'skipped_missing_contact')
+        self.assertIn('contactPhone', result['platforms']['ios']['review_details']['missing'])
+
         # Ensure CHN was explicitly patched to available=False and USA to available=True
         chn_patch = [c for c in api.calls if c[0] == 'PATCH' and c[1].endswith('/ta-chn')]
         self.assertEqual(len(chn_patch), 1)
@@ -140,6 +149,15 @@ class StoreSetupTests(unittest.TestCase):
         usa_patch = [c for c in api.calls if c[0] == 'PATCH' and c[1].endswith('/ta-usa')]
         self.assertEqual(len(usa_patch), 1)
         self.assertIs(usa_patch[0][2]['data']['attributes']['available'], True)
+
+    def test_existing_review_detail_is_patched_preserving_contact(self):
+        api = FakeAppStoreAPI(existing_review_detail=True)
+        with mock.patch.object(store_setup.store, 'report'):
+            result = store_setup.run_setup(api, platform='ios')
+        self.assertEqual(result['platforms']['ios']['review_details']['action'], 'updated')
+        patches = [c for c in api.calls if c[0] == 'PATCH' and c[1] == 'appStoreReviewDetails/rev-1']
+        self.assertEqual(len(patches), 1)
+        self.assertEqual(patches[0][2]['data']['attributes']['contactFirstName'], 'Lihao')
 
 
 if __name__ == '__main__':

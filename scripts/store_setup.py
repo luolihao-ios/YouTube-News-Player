@@ -158,7 +158,7 @@ def set_age_rating(api, app_info_id):
 
 
 def exclude_china_mainland(api, app_id, excluded=EXCLUDED_TERRITORIES):
-    base_url = f'https://api.appstoreconnect.apple.com/v2/appAvailabilities/{app_id}/territoryAvailabilities?limit=200'
+    base_url = f'https://api.appstoreconnect.apple.com/v2/appAvailabilities/{app_id}/territoryAvailabilities?include=territory&limit=200'
     try:
         items = api.all(base_url)
     except RuntimeError as error:
@@ -276,7 +276,15 @@ def set_version_details(api, version_id, copyright_text, support_url, marketing_
     return {'copyright': copyright_text, 'updated_locales': updated_locales}
 
 
-def set_review_details(api, version_id, notes=REVIEW_NOTES, contact_email=DEFAULT_CONTACT_EMAIL):
+def set_review_details(
+    api,
+    version_id,
+    notes=REVIEW_NOTES,
+    contact_email=DEFAULT_CONTACT_EMAIL,
+    contact_first_name=None,
+    contact_last_name=None,
+    contact_phone=None,
+):
     existing = None
     try:
         resp = api.call(f'appStoreVersions/{version_id}/appStoreReviewDetail')
@@ -291,13 +299,16 @@ def set_review_details(api, version_id, notes=REVIEW_NOTES, contact_email=DEFAUL
     }
     if existing:
         existing_attrs = existing.get('attributes') or {}
-        if existing_attrs.get('contactFirstName'):
-            attrs['contactFirstName'] = existing_attrs['contactFirstName']
-        if existing_attrs.get('contactLastName'):
-            attrs['contactLastName'] = existing_attrs['contactLastName']
-        if existing_attrs.get('contactPhone'):
-            attrs['contactPhone'] = existing_attrs['contactPhone']
+        first = existing_attrs.get('contactFirstName') or contact_first_name
+        last = existing_attrs.get('contactLastName') or contact_last_name
+        phone = existing_attrs.get('contactPhone') or contact_phone
         email = existing_attrs.get('contactEmail') or contact_email
+        if first:
+            attrs['contactFirstName'] = first
+        if last:
+            attrs['contactLastName'] = last
+        if phone:
+            attrs['contactPhone'] = phone
         if email:
             attrs['contactEmail'] = email
         api.call(
@@ -307,8 +318,17 @@ def set_review_details(api, version_id, notes=REVIEW_NOTES, contact_email=DEFAUL
         )
         return {'action': 'updated', 'id': existing['id'], 'contactEmail': attrs.get('contactEmail')}
 
-    if contact_email:
-        attrs['contactEmail'] = contact_email
+    required = {
+        'contactFirstName': (contact_first_name or '').strip(),
+        'contactLastName': (contact_last_name or '').strip(),
+        'contactPhone': (contact_phone or '').strip(),
+        'contactEmail': (contact_email or '').strip(),
+    }
+    missing = [key for key, value in required.items() if not value]
+    if missing:
+        return {'action': 'skipped_missing_contact', 'missing': missing}
+
+    attrs.update(required)
     created = api.call(
         'appStoreReviewDetails',
         'POST',
@@ -373,6 +393,9 @@ def run_setup(
     support_url=DEFAULT_SUPPORT_URL,
     marketing_url=None,
     contact_email=DEFAULT_CONTACT_EMAIL,
+    contact_first_name=None,
+    contact_last_name=None,
+    contact_phone=None,
     copyright_text=DEFAULT_COPYRIGHT,
 ):
     targets = store.selected_platforms([platform])
@@ -392,7 +415,14 @@ def run_setup(
     for target in targets:
         version = store.select_editable_version(all_versions, target)
         version_details = set_version_details(api, version['id'], copyright_text, support_url, marketing_url)
-        review_details = set_review_details(api, version['id'], contact_email=contact_email)
+        review_details = set_review_details(
+            api,
+            version['id'],
+            contact_email=contact_email,
+            contact_first_name=contact_first_name,
+            contact_last_name=contact_last_name,
+            contact_phone=contact_phone,
+        )
         build_status = attach_latest_valid_build(api, app_id, version, target)
         platform_results[target] = {
             'version_id': version['id'],
@@ -424,6 +454,9 @@ def main():
     parser.add_argument('--support-url', default=(os.environ.get('SUPPORT_URL') or '').strip() or DEFAULT_SUPPORT_URL)
     parser.add_argument('--marketing-url', default=(os.environ.get('MARKETING_URL') or '').strip() or None)
     parser.add_argument('--contact-email', default=(os.environ.get('REVIEW_CONTACT_EMAIL') or '').strip() or DEFAULT_CONTACT_EMAIL)
+    parser.add_argument('--contact-first-name', default=(os.environ.get('REVIEW_CONTACT_FIRST_NAME') or '').strip() or None)
+    parser.add_argument('--contact-last-name', default=(os.environ.get('REVIEW_CONTACT_LAST_NAME') or '').strip() or None)
+    parser.add_argument('--contact-phone', default=(os.environ.get('REVIEW_CONTACT_PHONE') or '').strip() or None)
     args = parser.parse_args()
 
     result = run_setup(
@@ -433,6 +466,9 @@ def main():
         support_url=args.support_url,
         marketing_url=args.marketing_url,
         contact_email=args.contact_email,
+        contact_first_name=args.contact_first_name,
+        contact_last_name=args.contact_last_name,
+        contact_phone=args.contact_phone,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
