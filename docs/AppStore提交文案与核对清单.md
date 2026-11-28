@@ -6,7 +6,7 @@
 
 ## 1. 在线隐私政策与支持页面
 
-已整合进 Cloudflare Worker（[cloudflare-worker/src/index.js](../cloudflare-worker/src/index.js)）：
+已整合进 Cloudflare Worker（[cloudflare-worker/src/index.js](../cloudflare-worker/src/index.js)），仓库内亦保留 Markdown 备份（[PRIVACY_POLICY.md](./PRIVACY_POLICY.md) / [SUPPORT.md](./SUPPORT.md)）：
 - **隐私政策 URL (`PRIVACY_POLICY_URL`)**: `https://youtube-news-live-feed.luolihao1234.workers.dev/privacy`
 - **技术支持 URL (`SUPPORT_URL`)**: `https://youtube-news-live-feed.luolihao1234.workers.dev/support`
 - **联系邮箱**: `luolihao1234@gmail.com`
