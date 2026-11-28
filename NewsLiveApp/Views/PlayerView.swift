@@ -2,6 +2,7 @@ import SwiftUI
 import NewsCore
 
 /// 原位內嵌 YouTube 官方播放器與正在播放控制列；點選電視台後直接在此播放，不另開彈窗。
+/// 全螢幕切換與螢幕旋轉期間保持單一永久 videoContainer 節點，避免 WKWebView 銷毀黑屏或中斷播放。
 struct PlayerView: View {
     @EnvironmentObject private var store: NewsStore
     @Environment(\.scenePhase) private var scenePhase
@@ -9,7 +10,9 @@ struct PlayerView: View {
     let channel: ChannelSeed?
     var availableChannels: [ChannelSeed] = []
     var compact = false
+    var containerSize: CGSize = .zero
     @Binding var isFullscreen: Bool
+    @Binding var isNativeFullscreen: Bool
 
     @StateObject private var session = PlayerSession()
     @AppStorage("playerConsent.v1") private var playerConsent = false
@@ -25,12 +28,16 @@ struct PlayerView: View {
         channel: ChannelSeed?,
         availableChannels: [ChannelSeed] = [],
         compact: Bool = false,
-        isFullscreen: Binding<Bool> = .constant(false)
+        containerSize: CGSize = .zero,
+        isFullscreen: Binding<Bool> = .constant(false),
+        isNativeFullscreen: Binding<Bool> = .constant(false)
     ) {
         self.channel = channel
         self.availableChannels = availableChannels
         self.compact = compact
+        self.containerSize = containerSize
         self._isFullscreen = isFullscreen
+        self._isNativeFullscreen = isNativeFullscreen
     }
 
     private var snapshot: ChannelSnapshot? {
@@ -42,79 +49,59 @@ struct PlayerView: View {
         snapshot?.videos.first(where: { $0.id == selectedVideoID }) ?? snapshot?.videos.first
     }
 
+    private var resolvedVideoSize: CGSize {
+        let baseWidth = containerSize.width > 0 ? containerSize.width : 360
+        if isFullscreen {
+            let availW = max(200, baseWidth - 56)
+            let availH = max(200, containerSize.height > 0 ? containerSize.height : 360)
+            let w = min(availW, availH * 16 / 9)
+            return CGSize(width: w, height: max(200, w * 9 / 16))
+        } else {
+            let w = max(200, baseWidth)
+            return CGSize(width: w, height: max(200, w * 9 / 16))
+        }
+    }
+
     var body: some View {
-        Group {
-            if isFullscreen {
+        let videoSize = resolvedVideoSize
+        VStack(alignment: .leading, spacing: isFullscreen ? 0 : (compact ? 8 : 12)) {
+            HStack(spacing: 0) {
                 ZStack {
-                    Color.newsPlayerBackdrop.ignoresSafeArea()
+                    Color.newsPlayerBackdrop
                     videoContainer
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .frame(width: videoSize.width, height: videoSize.height)
                 }
-                .safeAreaInset(edge: .trailing, spacing: 0) {
-                    VStack(spacing: 14) {
-                        Button { toggleFullscreen(false) } label: {
-                            Image(systemName: "arrow.down.right.and.arrow.up.left")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 40, height: 40)
-                                .background(.white.opacity(0.14), in: Circle())
-                        }
-                        .accessibilityLabel("退出全螢幕")
-
-                        if !availableChannels.isEmpty {
-                            Button {
-                                store.selectAdjacentChannel(offset: -1, in: availableChannels)
-                            } label: {
-                                Image(systemName: "chevron.up")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.85))
-                                    .frame(width: 36, height: 36)
-                                    .background(.white.opacity(0.10), in: Circle())
-                            }
-                            .accessibilityLabel("上一台")
-
-                            Button {
-                                store.selectAdjacentChannel(offset: 1, in: availableChannels)
-                            } label: {
-                                Image(systemName: "chevron.down")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.85))
-                                    .frame(width: 36, height: 36)
-                                    .background(.white.opacity(0.10), in: Circle())
-                            }
-                            .accessibilityLabel("下一台")
-                        }
+                .frame(maxWidth: .infinity)
+                .frame(maxHeight: isFullscreen ? .infinity : videoSize.height)
+                .background(Color.newsPlayerBackdrop)
+                .clipShape(RoundedRectangle(cornerRadius: isFullscreen ? 0 : (compact ? 12 : 16), style: .continuous))
+                .overlay {
+                    if !isFullscreen {
+                        RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous)
+                            .stroke(.white.opacity(0.10), lineWidth: 1)
                     }
-                    .padding(.horizontal, 8)
                 }
-            } else {
-                VStack(alignment: .leading, spacing: compact ? 8 : 12) {
-                    videoContainer
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 200)
-                        .aspectRatio(16 / 9, contentMode: .fit)
-                        .background(Color.newsPlayerBackdrop)
-                        .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous)
-                                .stroke(.white.opacity(0.10), lineWidth: 1)
-                        }
 
-                    if let channel {
-                        nowPlayingSection(for: channel)
-                    } else {
-                        HStack(spacing: 8) {
-                            Text("尚未選擇頻道")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text("點擊下方任一電視台立即播放")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 4)
+                if isFullscreen {
+                    fullscreenSideControls
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: isFullscreen ? .infinity : nil)
+
+            if !isFullscreen {
+                if let channel {
+                    nowPlayingSection(for: channel)
+                } else {
+                    HStack(spacing: 8) {
+                        Text("尚未選擇頻道")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("點擊下方任一電視台立即播放")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
                     }
+                    .padding(.horizontal, 4)
                 }
             }
         }
@@ -143,7 +130,9 @@ struct PlayerView: View {
         .onChange(of: playerConsent) { _, consent in
             if !consent { session.pause() }
         }
-        .onDisappear { session.pause() }
+        .onDisappear {
+            if !isNativeFullscreen { session.pause() }
+        }
         .fullScreenCover(isPresented: $showingSignIn) {
             YouTubeSignInView {
                 hasSession = true
@@ -151,6 +140,46 @@ struct PlayerView: View {
                 retry()
             }
         }
+    }
+
+    private var fullscreenSideControls: some View {
+        VStack(spacing: 14) {
+            Button { toggleFullscreen(false) } label: {
+                Image(systemName: "arrow.down.right.and.arrow.up.left")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(.white.opacity(0.14), in: Circle())
+            }
+            .accessibilityLabel("退出全螢幕")
+
+            if !availableChannels.isEmpty {
+                Button {
+                    store.selectAdjacentChannel(offset: -1, in: availableChannels)
+                } label: {
+                    Image(systemName: "chevron.up")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 36, height: 36)
+                        .background(.white.opacity(0.10), in: Circle())
+                }
+                .accessibilityLabel("上一台")
+
+                Button {
+                    store.selectAdjacentChannel(offset: 1, in: availableChannels)
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 36, height: 36)
+                        .background(.white.opacity(0.10), in: Circle())
+                }
+                .accessibilityLabel("下一台")
+            }
+        }
+        .frame(width: 56)
+        .padding(.vertical, 12)
+        .background(Color.newsPlayerBackdrop)
     }
 
     @ViewBuilder
@@ -165,6 +194,7 @@ struct PlayerView: View {
                     signedIn: hasSession,
                     onSignInRequested: showSignIn,
                     onNativeFullscreenChange: { entering in
+                        isNativeFullscreen = entering
                         guard OrientationController.isPhone else { return }
                         if entering {
                             OrientationController.enterLandscape()

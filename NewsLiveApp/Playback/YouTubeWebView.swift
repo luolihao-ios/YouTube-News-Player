@@ -75,6 +75,31 @@ struct YouTubeWebView: NativePlayerRepresentable {
         configuration.allowsInlineMediaPlayback = true
         configuration.allowsPictureInPictureMediaPlayback = false
         #endif
+        #if os(iOS)
+        configuration.preferences.isElementFullscreenEnabled = true
+        let fullscreenScript = WKUserScript(
+            source: """
+            (() => {
+              if (window.__newsFullscreenHooked) return;
+              window.__newsFullscreenHooked = true;
+              const post = (active) => {
+                try {
+                  window.webkit?.messageHandlers?.fullscreen?.postMessage({ fullscreen: Boolean(active) });
+                } catch (_) {}
+              };
+              document.addEventListener('fullscreenchange', () => post(Boolean(document.fullscreenElement)), true);
+              document.addEventListener('webkitfullscreenchange', () => post(Boolean(document.webkitFullscreenElement)), true);
+              document.addEventListener('webkitbeginfullscreen', () => post(true), true);
+              document.addEventListener('webkitendfullscreen', () => post(false), true);
+            })();
+            """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false,
+            in: .defaultClient
+        )
+        configuration.userContentController.addUserScript(fullscreenScript)
+        configuration.userContentController.add(context.coordinator, contentWorld: .defaultClient, name: "fullscreen")
+        #endif
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.websiteDataStore = PlayerWebData.store
         configuration.applicationNameForUserAgent = "YouTubeNewsLive/\(AppConfiguration.version)"
@@ -121,6 +146,9 @@ struct YouTubeWebView: NativePlayerRepresentable {
         coordinator.fullscreenObservation = nil
         coordinator.record("player_disposed")
         uiView.pauseAllMediaPlayback(completionHandler: nil)
+        #if os(iOS)
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "fullscreen", contentWorld: .defaultClient)
+        #endif
         if !coordinator.signedIn {
             uiView.evaluateJavaScript("window.NewsPlayer && window.NewsPlayer.destroy()", completionHandler: nil)
             uiView.configuration.userContentController.removeScriptMessageHandler(forName: "youtube")
@@ -164,15 +192,19 @@ struct YouTubeWebView: NativePlayerRepresentable {
             diagnosticID = session.diagnosticID
         }
 
+        private func reportNativeFullscreen(_ active: Bool) {
+            guard active != lastFullscreenState else { return }
+            lastFullscreenState = active
+            onNativeFullscreenChange?(active)
+        }
+
         #if os(iOS)
         func installFullscreenAndSwipeBridge(on webView: WKWebView) {
             fullscreenObservation = webView.observe(\.fullscreenState, options: [.new]) { [weak self, weak webView] _, _ in
                 Task { @MainActor [weak self, weak webView] in
                     guard let self, let webView else { return }
                     let active = webView.fullscreenState == .enteringFullscreen || webView.fullscreenState == .inFullscreen
-                    guard active != self.lastFullscreenState else { return }
-                    self.lastFullscreenState = active
-                    self.onNativeFullscreenChange?(active)
+                    self.reportNativeFullscreen(active)
                 }
             }
 
@@ -211,6 +243,12 @@ struct YouTubeWebView: NativePlayerRepresentable {
             }
         }
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "fullscreen" {
+                if let body = message.body as? [String: Any], let active = body["fullscreen"] as? Bool {
+                    reportNativeFullscreen(active)
+                }
+                return
+            }
             guard message.name == "youtube", message.frameInfo.isMainFrame,
                   let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
             switch type {

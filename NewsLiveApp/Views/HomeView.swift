@@ -29,6 +29,7 @@ struct HomeView: View {
     @State private var scope: LiveFilterScope = .all
     @State private var showingAddChannel = false
     @State private var isFullscreen = false
+    @State private var isNativeFullscreen = false
     @State private var isLandscapeGeometry = false
 
     private var scopedChannels: [ChannelSeed] {
@@ -61,12 +62,25 @@ struct HomeView: View {
                             .padding(.bottom, 8)
                     }
 
+                    let splitListWidth = min(max(geometry.size.width * 0.38, 320), 400)
+                    let playerContainerSize: CGSize = {
+                        if isFullscreen {
+                            return geometry.size
+                        } else if isSplit {
+                            return CGSize(width: max(200, geometry.size.width - splitListWidth - 48), height: geometry.size.height)
+                        } else {
+                            return CGSize(width: max(200, geometry.size.width - 28), height: geometry.size.height)
+                        }
+                    }()
+
                     layout {
                         PlayerView(
                             channel: store.activeChannel,
                             availableChannels: scopedChannels,
                             compact: !isSplit && !isFullscreen,
-                            isFullscreen: $isFullscreen
+                            containerSize: playerContainerSize,
+                            isFullscreen: $isFullscreen,
+                            isNativeFullscreen: $isNativeFullscreen
                         )
                         .padding(.horizontal, isFullscreen ? 0 : (isSplit ? 0 : 14))
                         .frame(
@@ -76,7 +90,7 @@ struct HomeView: View {
 
                         if !isFullscreen {
                             stationListPanel(split: isSplit)
-                                .frame(width: isSplit ? min(max(geometry.size.width * 0.38, 320), 400) : nil)
+                                .frame(width: isSplit ? splitListWidth : nil)
                         }
                     }
                     .padding(.horizontal, (!isFullscreen && isSplit) ? 16 : 0)
@@ -98,7 +112,7 @@ struct HomeView: View {
             .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
             .statusBarHidden(isFullscreen)
             .onChange(of: isLandscapeGeometry) { _, landscape in
-                guard OrientationController.isPhone, store.activeChannel != nil else { return }
+                guard OrientationController.isPhone, store.activeChannel != nil, !isNativeFullscreen else { return }
                 if landscape != isFullscreen {
                     withAnimation(.easeInOut(duration: 0.22)) {
                         isFullscreen = landscape
