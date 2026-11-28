@@ -17,6 +17,7 @@
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>YouTubeAPIKey</key><string>$(YOUTUBE_API_KEY)</string>
+    <key>FeedBaseURL</key><string>$(FEED_BASE_URL)</string>
     <key>AppStoreID</key><string>$(APP_STORE_ID)</string>
     <key>PrivacyPolicyURL</key><string>$(PRIVACY_POLICY_URL)</string>
     <key>SupportURL</key><string>$(SUPPORT_URL)</string>

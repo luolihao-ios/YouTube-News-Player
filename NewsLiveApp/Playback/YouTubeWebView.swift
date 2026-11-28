@@ -39,10 +39,20 @@ struct YouTubeWebView: NativePlayerRepresentable {
     let session: PlayerSession
     var signedIn = false
     var onSignInRequested: (() -> Void)?
+    var onNativeFullscreenChange: ((Bool) -> Void)? = nil
+    var onSwipeFullscreen: ((Bool) -> Void)? = nil
     let onEvent: (PlayerEvent) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(session: session, videoID: videoID, signedIn: signedIn, onSignInRequested: onSignInRequested, onEvent: onEvent)
+        Coordinator(
+            session: session,
+            videoID: videoID,
+            signedIn: signedIn,
+            onSignInRequested: onSignInRequested,
+            onNativeFullscreenChange: onNativeFullscreenChange,
+            onSwipeFullscreen: onSwipeFullscreen,
+            onEvent: onEvent
+        )
     }
     #if os(macOS)
     func makeNSView(context: Context) -> WKWebView { makeWebView(context: context) }
@@ -52,7 +62,10 @@ struct YouTubeWebView: NativePlayerRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         makeWebView(context: context)
     }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        context.coordinator.onNativeFullscreenChange = onNativeFullscreenChange
+        context.coordinator.onSwipeFullscreen = onSwipeFullscreen
+    }
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) { dismantle(uiView, coordinator: coordinator) }
     #endif
 
@@ -61,8 +74,8 @@ struct YouTubeWebView: NativePlayerRepresentable {
         #if !os(macOS)
         configuration.allowsInlineMediaPlayback = true
         configuration.allowsPictureInPictureMediaPlayback = false
-        configuration.mediaTypesRequiringUserActionForPlayback = .all
         #endif
+        configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.websiteDataStore = PlayerWebData.store
         configuration.applicationNameForUserAgent = "YouTubeNewsLive/\(AppConfiguration.version)"
         if !signedIn { configuration.userContentController.add(context.coordinator, name: "youtube") }
@@ -71,6 +84,9 @@ struct YouTubeWebView: NativePlayerRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = .black
         webView.scrollView.isScrollEnabled = false
+        #endif
+        #if os(iOS)
+        context.coordinator.installFullscreenAndSwipeBridge(on: webView)
         #endif
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
@@ -101,6 +117,8 @@ struct YouTubeWebView: NativePlayerRepresentable {
     private static func dismantle(_ uiView: WKWebView, coordinator: Coordinator) {
         coordinator.timeout?.cancel()
         coordinator.observation?.cancel()
+        coordinator.fullscreenObservation?.invalidate()
+        coordinator.fullscreenObservation = nil
         coordinator.record("player_disposed")
         uiView.pauseAllMediaPlayback(completionHandler: nil)
         if !coordinator.signedIn {
@@ -118,15 +136,66 @@ struct YouTubeWebView: NativePlayerRepresentable {
         let videoID: String
         let signedIn: Bool
         private let onSignInRequested: (() -> Void)?
+        var onNativeFullscreenChange: ((Bool) -> Void)?
+        var onSwipeFullscreen: ((Bool) -> Void)?
         private let diagnosticID: String
         var timeout: Task<Void, Never>?
         var observation: Task<Void, Never>?
+        var fullscreenObservation: NSKeyValueObservation?
         var observationScript: String?
         private var failureReported = false
-        init(session: PlayerSession, videoID: String, signedIn: Bool, onSignInRequested: (() -> Void)?, onEvent: @escaping (PlayerEvent) -> Void) {
-            self.session = session; self.videoID = videoID; self.signedIn = signedIn; self.onEvent = onEvent; diagnosticID = session.diagnosticID
+        private var lastFullscreenState = false
+        init(
+            session: PlayerSession,
+            videoID: String,
+            signedIn: Bool,
+            onSignInRequested: (() -> Void)?,
+            onNativeFullscreenChange: ((Bool) -> Void)?,
+            onSwipeFullscreen: ((Bool) -> Void)?,
+            onEvent: @escaping (PlayerEvent) -> Void
+        ) {
+            self.session = session
+            self.videoID = videoID
+            self.signedIn = signedIn
             self.onSignInRequested = onSignInRequested
+            self.onNativeFullscreenChange = onNativeFullscreenChange
+            self.onSwipeFullscreen = onSwipeFullscreen
+            self.onEvent = onEvent
+            diagnosticID = session.diagnosticID
         }
+
+        #if os(iOS)
+        func installFullscreenAndSwipeBridge(on webView: WKWebView) {
+            fullscreenObservation = webView.observe(\.fullscreenState, options: [.new]) { [weak self, weak webView] _, _ in
+                Task { @MainActor [weak self, weak webView] in
+                    guard let self, let webView else { return }
+                    let active = webView.fullscreenState == .enteringFullscreen || webView.fullscreenState == .inFullscreen
+                    guard active != self.lastFullscreenState else { return }
+                    self.lastFullscreenState = active
+                    self.onNativeFullscreenChange?(active)
+                }
+            }
+
+            for direction in [UISwipeGestureRecognizer.Direction.up, UISwipeGestureRecognizer.Direction.down] {
+                let swipe = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
+                swipe.direction = direction
+                swipe.cancelsTouchesInView = false
+                swipe.delaysTouchesBegan = false
+                swipe.delaysTouchesEnded = false
+                swipe.delegate = self
+                webView.addGestureRecognizer(swipe)
+            }
+        }
+
+        @objc private func handleSwipe(_ recognizer: UISwipeGestureRecognizer) {
+            if recognizer.direction == .up {
+                onSwipeFullscreen?(true)
+            } else if recognizer.direction == .down {
+                onSwipeFullscreen?(false)
+            }
+        }
+        #endif
+
         func record(_ event: String, fields: [String: String] = [:]) {
             var context = fields; context["videoID"] = videoID; context["session"] = diagnosticID
             PlaybackDiagnostics.shared.record(event, fields: context)
@@ -289,3 +358,11 @@ struct YouTubeWebView: NativePlayerRepresentable {
         }
     }
 }
+
+#if os(iOS)
+extension YouTubeWebView.Coordinator: UIGestureRecognizerDelegate {
+    nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        true
+    }
+}
+#endif

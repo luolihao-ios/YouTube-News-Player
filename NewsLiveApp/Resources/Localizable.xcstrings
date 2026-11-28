@@ -390,6 +390,36 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Privacy & Data" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "隐私与数据使用" } }
       }
+    },
+    "全螢幕" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Fullscreen" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全屏" } }
+      }
+    },
+    "退出全螢幕" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Exit Fullscreen" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "退出全屏" } }
+      }
+    },
+    "上一台" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Previous" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上一台" } }
+      }
+    },
+    "下一台" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Next" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "下一台" } }
+      }
+    },
+    "Cloudflare Worker 網址（選填）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloudflare Worker URL (Optional)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Cloudflare Worker 网址（选填）" } }
+      }
     }
   },
   "version" : "1.0"

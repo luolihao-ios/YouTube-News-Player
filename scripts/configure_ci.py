@@ -7,6 +7,7 @@ def render(config):
     values = {
         "PRODUCT_BUNDLE_IDENTIFIER": config.get("BUNDLE_ID", "com.luolihao.newslive"),
         "YOUTUBE_API_KEY": config.get("YOUTUBE_API_KEY", ""),
+        "FEED_BASE_URL": config.get("FEED_BASE_URL", ""),
         "APP_STORE_ID": config.get("APP_STORE_ID", ""),
         "PRIVACY_POLICY_URL": config.get("PRIVACY_POLICY_URL", ""),
         "SUPPORT_URL": config.get("SUPPORT_URL", ""),

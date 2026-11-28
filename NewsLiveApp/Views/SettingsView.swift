@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage("playerConsent.v1") private var playerConsent = false
     @State private var confirmClear = false
     @State private var debugKey = ""
+    @State private var debugFeedURL = ""
     @State private var keySaved = false
     @State private var clearingPlayerData = false
     @State private var hasYouTubeSession: Bool?
@@ -139,16 +140,21 @@ struct SettingsView: View {
 
                 #if DEBUG && !STORE_SCREENSHOTS
                 Section("開發設定（僅 Debug）") {
+                    TextField("Cloudflare Worker 網址（選填）", text: $debugFeedURL)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
                     SecureField("YouTube Data API Key", text: $debugKey)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                     Button(keySaved ? "已儲存，點擊可再次更新" : "儲存並連線") {
                         UserDefaults.standard.set(debugKey.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "debugAPIKey")
+                        UserDefaults.standard.set(debugFeedURL.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "debugFeedBaseURL")
                         keySaved = true
                         store.clearCache()
                         Task { await store.bootstrap() }
                     }
-                    Text("正式版由開發者在建置設定中配置 API，使用者不需要申請 Key。Debug Key 僅存於測試裝置。")
+                    Text("正式版由開發者在建置設定中配置 API 或 Worker 網址，使用者不需要申請 Key。Debug 設定僅存於測試裝置。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -164,6 +170,7 @@ struct SettingsView: View {
             .onAppear {
                 #if DEBUG && !STORE_SCREENSHOTS
                 debugKey = UserDefaults.standard.string(forKey: "debugAPIKey") ?? ""
+                debugFeedURL = UserDefaults.standard.string(forKey: "debugFeedBaseURL") ?? ""
                 #endif
                 Task {
                     hasYouTubeSession = await PlayerWebData.hasYouTubeSession()
@@ -184,7 +191,9 @@ struct SettingsView: View {
                     clearPlayerData(clearDiagnostics: true, signOutAfter: true)
                     #if DEBUG && !STORE_SCREENSHOTS
                     UserDefaults.standard.removeObject(forKey: "debugAPIKey")
+                    UserDefaults.standard.removeObject(forKey: "debugFeedBaseURL")
                     debugKey = ""
+                    debugFeedURL = ""
                     keySaved = false
                     #endif
                 }

@@ -9,11 +9,23 @@ enum AppConfiguration {
         #endif
         return value("YouTubeAPIKey")
     }
+    static var feedBaseURL: URL? {
+        #if DEBUG
+        let override = (UserDefaults.standard.string(forKey: "debugFeedBaseURL") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: override), url.scheme == "https", url.host != nil { return url }
+        #endif
+        return configuredURL("FeedBaseURL")
+    }
     static let appStoreID = value("AppStoreID")
     static let privacyURL = configuredURL("PrivacyPolicyURL")
     static let supportURL = configuredURL("SupportURL")
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-    static var isConfigured: Bool { !apiKey.isEmpty && apiKey != "YOUR_YOUTUBE_API_KEY" }
+    static var isConfigured: Bool {
+        feedBaseURL != nil || (!apiKey.isEmpty && apiKey != "YOUR_YOUTUBE_API_KEY")
+    }
+    static var hasDirectAPIKey: Bool {
+        !apiKey.isEmpty && apiKey != "YOUR_YOUTUBE_API_KEY"
+    }
     private static func value(_ key: String) -> String {
         let text = (Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return text.contains("$(") ? "" : text

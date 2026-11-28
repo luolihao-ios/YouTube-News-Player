@@ -80,7 +80,7 @@ final class NewsCoreTests: XCTestCase {
     func testDirectPlayerRequestUsesYouTubeAndBundleReferer() throws {
         let config = try PlayerConfiguration(videoID: "abcdefghijk", bundleID: "COM.Example.News")
         let request = config.embedRequest
-        XCTAssertEqual(request.url?.absoluteString, "https://www.youtube.com/embed/abcdefghijk?playsinline=1")
+        XCTAssertEqual(request.url?.absoluteString, "https://www.youtube.com/embed/abcdefghijk?playsinline=1&autoplay=1")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Referer"), "https://com.example.news")
         XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
         XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
@@ -199,6 +199,43 @@ final class NewsCoreTests: XCTestCase {
         XCTAssertEqual(ChannelSeed.parseChannelInput("@BBCNews").handle, "BBCNews")
         XCTAssertEqual(ChannelSeed.parseChannelInput("https://www.youtube.com/@TVBSNEWS01").handle, "TVBSNEWS01")
         XCTAssertEqual(ChannelSeed.parseChannelInput("https://www.youtube.com/channel/UC16niRr50-MSBwiO3YDb3RA").channelID, "UC16niRr50-MSBwiO3YDb3RA")
+    }
+
+    func testFeedClientDecodesSharedWorkerFeedAndResolve() async throws {
+        let feedJSON = """
+        {
+          "generatedAt": "2026-11-28T12:00:00.123Z",
+          "snapshots": {
+            "TVBSNEWS01": {
+              "channel": {"id": "UC5nwNW4KdC0SzrhF9BXEYOQ", "title": "TVBS NEWS", "thumbnailURL": "https://img.test/tvbs.jpg"},
+              "videos": [{
+                "id": "abcdefghijk",
+                "channelID": "UC5nwNW4KdC0SzrhF9BXEYOQ",
+                "title": "Live News",
+                "description": "24h",
+                "thumbnailURL": "https://img.test/live.jpg",
+                "concurrentViewers": 2500,
+                "fetchedAt": "2026-11-28T12:00:00Z"
+              }],
+              "checkedAt": "2026-11-28T12:00:00.123Z",
+              "channelResolvedAt": "2026-11-28T10:00:00.000Z"
+            }
+          }
+        }
+        """
+        let client = FeedClient(baseURL: URL(string: "https://feed.example.workers.dev")!, bundleID: "com.example.news") { request in
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Ios-Bundle-Identifier"), "com.example.news")
+            if url.path.hasSuffix("/v1/feed") {
+                return response(url, feedJSON)
+            }
+            return response(url, #"{"id":"UC16niRr50-MSBwiO3YDb3RA","title":"BBC News","thumbnailURL":"https://img.test/bbc.jpg"}"#)
+        }
+        let feed = try await client.fetchFeed()
+        XCTAssertEqual(feed.snapshots["TVBSNEWS01"]?.videos.first?.id, "abcdefghijk")
+        XCTAssertEqual(feed.snapshots["TVBSNEWS01"]?.videos.first?.concurrentViewers, 2500)
+        let resolved = try await client.resolve(handle: "BBCNews")
+        XCTAssertEqual(resolved.id, "UC16niRr50-MSBwiO3YDb3RA")
     }
 }
 

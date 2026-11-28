@@ -110,6 +110,82 @@ public struct YouTubeClient: Sendable {
     }
 }
 
+public struct SharedFeedResponse: Codable, Sendable {
+    public let generatedAt: Date
+    public let snapshots: [String: ChannelSnapshot]
+    public init(generatedAt: Date, snapshots: [String: ChannelSnapshot]) {
+        self.generatedAt = generatedAt
+        self.snapshots = snapshots
+    }
+}
+
+/// 透過 Cloudflare Worker 取得共用的直播快取資料，避免客戶端直接暴露 API Key 並節省配額。
+public struct FeedClient: Sendable {
+    private let baseURL: URL
+    private let bundleID: String
+    private let transport: YouTubeClient.Transport
+
+    public init(baseURL: URL, bundleID: String, transport: @escaping YouTubeClient.Transport = { request in
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw YouTubeError.invalidResponse }
+        return (data, http)
+    }) {
+        self.baseURL = baseURL
+        self.bundleID = bundleID
+        self.transport = transport
+    }
+
+    public func fetchFeed() async throws -> SharedFeedResponse {
+        try await get(path: "v1/feed")
+    }
+
+    public func resolve(handle: String, channelID: String? = nil) async throws -> ResolvedChannel {
+        var queryItems: [URLQueryItem] = []
+        if let channelID, !channelID.isEmpty {
+            queryItems.append(URLQueryItem(name: "channelId", value: channelID))
+        } else {
+            queryItems.append(URLQueryItem(name: "handle", value: handle))
+        }
+        return try await get(path: "v1/resolve", queryItems: queryItems)
+    }
+
+    public func liveVideos(channelID: String) async throws -> [LiveVideo] {
+        struct LiveEnvelope: Decodable { let videos: [LiveVideo] }
+        let envelope: LiveEnvelope = try await get(path: "v1/channel/\(channelID)/live")
+        return envelope.videos
+    }
+
+    private func get<T: Decodable>(path: String, queryItems: [URLQueryItem] = []) async throws -> T {
+        var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !queryItems.isEmpty { components.queryItems = queryItems }
+        guard let url = components.url else { throw YouTubeError.invalidResponse }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.setValue(bundleID, forHTTPHeaderField: "X-Ios-Bundle-Identifier")
+        let (data, response) = try await transport(request)
+        guard (200..<300).contains(response.statusCode) else {
+            if response.statusCode == 429 { throw YouTubeError.quotaExceeded }
+            if response.statusCode == 404 { throw YouTubeError.channelNotFound }
+            if response.statusCode == 401 || response.statusCode == 403 { throw YouTubeError.accessDenied }
+            throw YouTubeError.server(response.statusCode)
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let text = try container.decode(String.self)
+            if let date = try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) {
+                return date
+            }
+            if let date = try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: false)) {
+                return date
+            }
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid ISO8601 date: \(text)")
+        }
+        do { return try decoder.decode(T.self, from: data) }
+        catch { throw YouTubeError.invalidResponse }
+    }
+}
+
 private struct Thumbnails: Decodable {
     struct Image: Decodable { let url: URL }
     let `default`: Image?

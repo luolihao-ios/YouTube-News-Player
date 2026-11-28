@@ -70,6 +70,10 @@ final class NewsStore: ObservableObject {
     private var sleepTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
     private var client: YouTubeClient { YouTubeClient(apiKey: AppConfiguration.apiKey, bundleID: AppConfiguration.bundleID) }
+    private var feedClient: FeedClient? {
+        AppConfiguration.feedBaseURL.map { FeedClient(baseURL: $0, bundleID: AppConfiguration.bundleID) }
+    }
+    private var lastSharedFeedFetchAt: Date?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -152,7 +156,17 @@ final class NewsStore: ObservableObject {
         guard parsed.handle != nil || parsed.channelID != nil else {
             throw CustomChannelError.invalidInput
         }
-        let resolved = try await client.resolve(handle: parsed.handle ?? "", channelID: parsed.channelID)
+        let resolved: ResolvedChannel
+        if let feedClient {
+            do {
+                resolved = try await feedClient.resolve(handle: parsed.handle ?? "", channelID: parsed.channelID)
+            } catch {
+                guard AppConfiguration.hasDirectAPIKey else { throw error }
+                resolved = try await client.resolve(handle: parsed.handle ?? "", channelID: parsed.channelID)
+            }
+        } else {
+            resolved = try await client.resolve(handle: parsed.handle ?? "", channelID: parsed.channelID)
+        }
         let seedID = parsed.handle ?? resolved.id
         let duplicate = channels.contains {
             $0.youtubeChannelID == resolved.id || $0.id.caseInsensitiveCompare(seedID) == .orderedSame
@@ -202,6 +216,7 @@ final class NewsStore: ObservableObject {
 
     func clearCache() {
         cacheGeneration += 1
+        lastSharedFeedFetchAt = nil
         snapshots = [:]
         channelIdentities = [:]
         errors = [:]
@@ -348,14 +363,45 @@ final class NewsStore: ObservableObject {
     func bootstrap() async {
         expireCache()
         guard AppConfiguration.isConfigured else { return }
+        if await refreshFromSharedFeed() {
+            return
+        }
+        guard AppConfiguration.hasDirectAPIKey else { return }
         await resolveAllIdentities()
         let initialTargets = favoriteChannels.isEmpty ? Array(channels.prefix(4)) : Array(favoriteChannels.prefix(4))
         await refresh(initialTargets)
     }
 
+    /// 優先從 Cloudflare Worker 一次拉取全部精選頻道的台標與直播狀態；未設定或失敗時可無縫退回直連模式。
+    @discardableResult
+    private func refreshFromSharedFeed(force: Bool = false) async -> Bool {
+        guard let feedClient else { return false }
+        let now = Date()
+        if !force, let last = lastSharedFeedFetchAt, now.timeIntervalSince(last) < 60,
+           curatedChannels.allSatisfy({ snapshots[$0.id]?.isFresh == true }) {
+            return true
+        }
+        let generation = cacheGeneration
+        do {
+            let feed = try await feedClient.fetchFeed()
+            guard generation == cacheGeneration else { return true }
+            lastSharedFeedFetchAt = Date()
+            for (seedID, snapshot) in feed.snapshots {
+                snapshots[seedID] = snapshot
+                channelIdentities[seedID] = CachedIdentity(channel: snapshot.channel, resolvedAt: snapshot.channelResolvedAt)
+                errors[seedID] = nil
+            }
+            persistCache()
+            persistIdentities()
+            return true
+        } catch {
+            return false
+        }
+    }
+
     /// 批次查詢全部頻道台標（每 50 個頻道僅耗 1 API unit），消除未查詢頻道的視覺割裂感。
     func resolveAllIdentities() async {
-        guard AppConfiguration.isConfigured else { return }
+        guard AppConfiguration.hasDirectAPIKey else { return }
         let now = Date()
         let missing = channels.filter { channel in
             guard let ytID = channel.youtubeChannelID, !ytID.isEmpty else { return false }
@@ -380,6 +426,13 @@ final class NewsStore: ObservableObject {
 
     func refreshCategoryIfNeeded(_ category: ChannelCategory?) async {
         guard AppConfiguration.isConfigured else { return }
+        if feedClient != nil, await refreshFromSharedFeed() {
+            let customTargets = ChannelFilter.apply(library.customChannels, query: "", category: category)
+                .filter { snapshots[$0.id]?.isFresh != true && !loading.contains($0.id) }
+            if !customTargets.isEmpty { await refresh(customTargets) }
+            return
+        }
+        guard AppConfiguration.hasDirectAPIKey else { return }
         let targets = ChannelFilter.apply(channels, query: "", category: category)
             .filter { snapshots[$0.id]?.isFresh != true && !loading.contains($0.id) }
             .prefix(3)
@@ -387,6 +440,16 @@ final class NewsStore: ObservableObject {
     }
 
     func refresh(_ items: [ChannelSeed], force: Bool = false) async {
+        if await refreshFromSharedFeed(force: force) {
+            let remaining = items.filter { isCustomChannel($0) || snapshots[$0.id]?.isFresh != true }
+            guard !remaining.isEmpty else { return }
+            for channel in remaining {
+                guard !Task.isCancelled else { return }
+                await refresh(channel, force: force)
+                if errors[channel.id] == YouTubeError.quotaExceeded.localizedDescription { return }
+            }
+            return
+        }
         // 不在背景輪詢。依序查詢，避免首頁同時發送大量 search.list。
         for channel in items {
             guard !Task.isCancelled else { return }
@@ -399,8 +462,12 @@ final class NewsStore: ObservableObject {
         expireCache()
         guard !loading.contains(channel.id) else { return }
         if !force, snapshots[channel.id]?.isFresh == true { return }
+        if !isCustomChannel(channel), await refreshFromSharedFeed(force: force), snapshots[channel.id]?.isFresh == true {
+            return
+        }
         let generation = cacheGeneration
         let api = client
+        let sharedFeed = feedClient
         loading.insert(channel.id)
         errors[channel.id] = nil
         defer { if generation == cacheGeneration { loading.remove(channel.id) } }
@@ -414,6 +481,11 @@ final class NewsStore: ObservableObject {
             } else if let identity = channelIdentities[channel.id], identity.isValid(at: now) {
                 resolved = identity.channel
                 resolvedAt = identity.resolvedAt
+            } else if let sharedFeed, !AppConfiguration.hasDirectAPIKey {
+                resolved = try await sharedFeed.resolve(handle: channel.id, channelID: channel.youtubeChannelID)
+                resolvedAt = now
+                channelIdentities[channel.id] = CachedIdentity(channel: resolved, resolvedAt: resolvedAt)
+                persistIdentities()
             } else {
                 resolved = try await api.resolve(handle: channel.id, channelID: channel.youtubeChannelID)
                 resolvedAt = now
@@ -421,7 +493,14 @@ final class NewsStore: ObservableObject {
                 persistIdentities()
             }
             guard generation == cacheGeneration else { return }
-            let videos = try await api.liveVideos(channelID: resolved.id)
+            let videos: [LiveVideo]
+            if let sharedFeed, !AppConfiguration.hasDirectAPIKey {
+                videos = try await sharedFeed.liveVideos(channelID: resolved.id)
+            } else if let sharedFeed {
+                videos = (try? await sharedFeed.liveVideos(channelID: resolved.id)) ?? (try await api.liveVideos(channelID: resolved.id))
+            } else {
+                videos = try await api.liveVideos(channelID: resolved.id)
+            }
             try Task.checkCancellation()
             guard generation == cacheGeneration else { return }
             snapshots[channel.id] = ChannelSnapshot(channel: resolved, videos: videos, checkedAt: Date(), channelResolvedAt: resolvedAt)

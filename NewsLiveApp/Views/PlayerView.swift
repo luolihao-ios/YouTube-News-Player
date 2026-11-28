@@ -9,6 +9,7 @@ struct PlayerView: View {
     let channel: ChannelSeed?
     var availableChannels: [ChannelSeed] = []
     var compact = false
+    @Binding var isFullscreen: Bool
 
     @StateObject private var session = PlayerSession()
     @AppStorage("playerConsent.v1") private var playerConsent = false
@@ -20,6 +21,18 @@ struct PlayerView: View {
     @State private var showingDetails = false
     @State private var hasSession: Bool?
 
+    init(
+        channel: ChannelSeed?,
+        availableChannels: [ChannelSeed] = [],
+        compact: Bool = false,
+        isFullscreen: Binding<Bool> = .constant(false)
+    ) {
+        self.channel = channel
+        self.availableChannels = availableChannels
+        self.compact = compact
+        self._isFullscreen = isFullscreen
+    }
+
     private var snapshot: ChannelSnapshot? {
         guard let channel else { return nil }
         return store.snapshots[channel.id]
@@ -30,31 +43,79 @@ struct PlayerView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
-            videoContainer
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 200)
-                .aspectRatio(16 / 9, contentMode: .fit)
-                .background(Color.newsPlayerBackdrop)
-                .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous)
-                        .stroke(.white.opacity(0.10), lineWidth: 1)
+        Group {
+            if isFullscreen {
+                ZStack {
+                    Color.newsPlayerBackdrop.ignoresSafeArea()
+                    videoContainer
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .aspectRatio(16 / 9, contentMode: .fit)
                 }
+                .safeAreaInset(edge: .trailing, spacing: 0) {
+                    VStack(spacing: 14) {
+                        Button { toggleFullscreen(false) } label: {
+                            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 40, height: 40)
+                                .background(.white.opacity(0.14), in: Circle())
+                        }
+                        .accessibilityLabel("退出全螢幕")
 
-            if let channel {
-                nowPlayingSection(for: channel)
-            } else {
-                HStack(spacing: 8) {
-                    Text("尚未選擇頻道")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text("點擊下方任一電視台立即播放")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        if !availableChannels.isEmpty {
+                            Button {
+                                store.selectAdjacentChannel(offset: -1, in: availableChannels)
+                            } label: {
+                                Image(systemName: "chevron.up")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .frame(width: 36, height: 36)
+                                    .background(.white.opacity(0.10), in: Circle())
+                            }
+                            .accessibilityLabel("上一台")
+
+                            Button {
+                                store.selectAdjacentChannel(offset: 1, in: availableChannels)
+                            } label: {
+                                Image(systemName: "chevron.down")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .frame(width: 36, height: 36)
+                                    .background(.white.opacity(0.10), in: Circle())
+                            }
+                            .accessibilityLabel("下一台")
+                        }
+                    }
+                    .padding(.horizontal, 8)
                 }
-                .padding(.horizontal, 4)
+            } else {
+                VStack(alignment: .leading, spacing: compact ? 8 : 12) {
+                    videoContainer
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 200)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .background(Color.newsPlayerBackdrop)
+                        .clipShape(RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous)
+                                .stroke(.white.opacity(0.10), lineWidth: 1)
+                        }
+
+                    if let channel {
+                        nowPlayingSection(for: channel)
+                    } else {
+                        HStack(spacing: 8) {
+                            Text("尚未選擇頻道")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("點擊下方任一電視台立即播放")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 4)
+                    }
+                }
             }
         }
         .task(id: channel?.id) {
@@ -102,7 +163,23 @@ struct PlayerView: View {
                     videoID: video.id,
                     session: session,
                     signedIn: hasSession,
-                    onSignInRequested: showSignIn
+                    onSignInRequested: showSignIn,
+                    onNativeFullscreenChange: { entering in
+                        guard OrientationController.isPhone else { return }
+                        if entering {
+                            OrientationController.enterLandscape()
+                        } else if !isFullscreen {
+                            OrientationController.exitLandscape()
+                        }
+                    },
+                    onSwipeFullscreen: { enter in
+                        guard OrientationController.isPhone else { return }
+                        if enter && !isFullscreen {
+                            toggleFullscreen(true)
+                        } else if !enter && isFullscreen {
+                            toggleFullscreen(false)
+                        }
+                    }
                 ) { event in
                     switch event {
                     case .ready:
@@ -236,6 +313,16 @@ struct PlayerView: View {
                     .foregroundStyle(.secondary)
                 }
                 Button {
+                    toggleFullscreen(true)
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("全螢幕")
+                Button {
                     withAnimation(.easeInOut(duration: 0.2)) { showingDetails.toggle() }
                 } label: {
                     Image(systemName: showingDetails ? "info.circle.fill" : "info.circle")
@@ -297,6 +384,10 @@ struct PlayerView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    Button { toggleFullscreen(true) } label: {
+                        Label("全螢幕", systemImage: "arrow.up.left.and.arrow.down.right")
+                    }
+
                     Button { store.toggleFavorite(channel) } label: {
                         Label(store.isFavorite(channel) ? "已收藏" : "收藏",
                               systemImage: store.isFavorite(channel) ? "heart.fill" : "heart")
@@ -380,6 +471,20 @@ struct PlayerView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.newsBackground, in: RoundedRectangle(cornerRadius: 10))
+            }
+        }
+    }
+
+    private func toggleFullscreen(_ enter: Bool) {
+        guard channel != nil else { return }
+        withAnimation(.easeInOut(duration: 0.25)) {
+            isFullscreen = enter
+        }
+        if OrientationController.isPhone {
+            if enter {
+                OrientationController.enterLandscape()
+            } else {
+                OrientationController.exitLandscape()
             }
         }
     }

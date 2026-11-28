@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "youtube-news-live-feed",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-28",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "LIVE_CHECK_TTL_SECONDS": "900",
+    "OFFLINE_SEARCH_COOLDOWN_SECONDS": "3600",
+    "FULL_RESCAN_SECONDS": "21600",
+    "CHANNEL_TTL_SECONDS": "86400"
+  },
+  "triggers": {
+    "crons": ["0 * * * *"]
+  }
+  // 可選：建立 KV Namespace 後取消註解並填入實際 ID，讓全球節點共享同一份緩存狀態：
+  // "kv_namespaces": [
+  //   { "binding": "NEWS_CACHE", "id": "<YOUR_KV_NAMESPACE_ID>" }
+  // ]
+}

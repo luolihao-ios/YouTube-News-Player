@@ -28,6 +28,8 @@ struct HomeView: View {
     @AppStorage("historyEnabled") private var historyEnabled = false
     @State private var scope: LiveFilterScope = .all
     @State private var showingAddChannel = false
+    @State private var isFullscreen = false
+    @State private var isLandscapeGeometry = false
 
     private var scopedChannels: [ChannelSeed] {
         let source: [ChannelSeed]
@@ -45,37 +47,76 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
-                let isSplit = sizeClass == .regular || geometry.size.width > geometry.size.height
+                let landscape = geometry.size.width > geometry.size.height
+                let isSplit = sizeClass == .regular || landscape
+                let layout = isSplit
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: isFullscreen ? 0 : 16))
+                    : AnyLayout(VStackLayout(spacing: isFullscreen ? 0 : 10))
+
                 VStack(spacing: 0) {
-                    header
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                        .padding(.bottom, 8)
+                    if !isFullscreen {
+                        header
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
+                            .padding(.bottom, 8)
+                    }
 
-                    if isSplit {
-                        HStack(alignment: .top, spacing: 16) {
-                            ScrollView {
-                                PlayerView(channel: store.activeChannel, availableChannels: scopedChannels)
-                                    .padding(.bottom, 24)
-                            }
-                            .frame(maxWidth: .infinity)
+                    layout {
+                        PlayerView(
+                            channel: store.activeChannel,
+                            availableChannels: scopedChannels,
+                            compact: !isSplit && !isFullscreen,
+                            isFullscreen: $isFullscreen
+                        )
+                        .padding(.horizontal, isFullscreen ? 0 : (isSplit ? 0 : 14))
+                        .frame(
+                            maxWidth: isFullscreen ? .infinity : nil,
+                            maxHeight: isFullscreen ? .infinity : nil
+                        )
 
-                            stationListPanel(split: true)
-                                .frame(width: min(max(geometry.size.width * 0.38, 320), 400))
+                        if !isFullscreen {
+                            stationListPanel(split: isSplit)
+                                .frame(width: isSplit ? min(max(geometry.size.width * 0.38, 320), 400) : nil)
                         }
-                        .padding(.horizontal, 16)
-                    } else {
-                        VStack(spacing: 10) {
-                            PlayerView(channel: store.activeChannel, availableChannels: scopedChannels, compact: true)
-                                .padding(.horizontal, 14)
-
-                            stationListPanel(split: false)
-                        }
+                    }
+                    .padding(.horizontal, (!isFullscreen && isSplit) ? 16 : 0)
+                }
+                .onAppear { isLandscapeGeometry = landscape }
+                .onChange(of: geometry.size) { _, newSize in
+                    let nextLandscape = newSize.width > newSize.height
+                    if nextLandscape != isLandscapeGeometry {
+                        isLandscapeGeometry = nextLandscape
                     }
                 }
             }
-            .background(colorScheme == .dark ? Color.newsPlayerBackdrop : Color.newsSurface)
+            .background(
+                isFullscreen
+                    ? Color.newsPlayerBackdrop
+                    : (colorScheme == .dark ? Color.newsPlayerBackdrop : Color.newsSurface)
+            )
             .toolbar(.hidden, for: .navigationBar)
+            .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
+            .statusBarHidden(isFullscreen)
+            .onChange(of: isLandscapeGeometry) { _, landscape in
+                guard OrientationController.isPhone, store.activeChannel != nil else { return }
+                if landscape != isFullscreen {
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        isFullscreen = landscape
+                    }
+                }
+            }
+            .onChange(of: store.activeChannel?.id) { _, id in
+                if id == nil && isFullscreen {
+                    isFullscreen = false
+                    OrientationController.unlockAll()
+                }
+            }
+            .onDisappear {
+                if isFullscreen {
+                    isFullscreen = false
+                    OrientationController.unlockAll()
+                }
+            }
             .task(id: scope) {
                 if let category = scope.category {
                     await store.refreshCategoryIfNeeded(category)

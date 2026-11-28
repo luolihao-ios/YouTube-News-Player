@@ -52,6 +52,7 @@ jobs:
       - name: 安全生成运行配置
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          FEED_BASE_URL: ${{ vars.FEED_BASE_URL }}
         run: python3 scripts/configure_ci.py
       - name: 核心 XCTest
         if: matrix.platform == 'macos'

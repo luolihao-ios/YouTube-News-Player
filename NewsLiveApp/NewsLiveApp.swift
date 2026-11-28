@@ -3,6 +3,9 @@ import SwiftUI
 @main
 @MainActor
 struct NewsLiveApp: App {
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
     @StateObject private var store: NewsStore
     @AppStorage("appearance") private var appearance = "system"
 

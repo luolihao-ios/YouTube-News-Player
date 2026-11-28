@@ -15,7 +15,7 @@ function harness(config = {videoID:'abcdefghijk',origin:'https://app.example.new
   const context = {
     window:{webkit:{messageHandlers:{youtube:{postMessage:m=>messages.push(m)}}}},
     document:{hidden:false,addEventListener:(name,fn)=>{context[name]=fn;}},
-    YT:{Player:function(id,opts){options=opts;return {pauseVideo:()=>calls.push('pause'),destroy:()=>calls.push('destroy')};}},
+    YT:{Player:function(id,opts){options=opts;return {playVideo:()=>calls.push('play'),pauseVideo:()=>calls.push('pause'),destroy:()=>calls.push('destroy')};}},
     URL, console
   };
   vm.createContext(context);
@@ -23,13 +23,16 @@ function harness(config = {videoID:'abcdefghijk',origin:'https://app.example.new
   return {context,messages,calls,get options(){return options;},html};
 }
 
-test('官方 API 初始化：不隐藏控件、不自动播放并提供 origin',()=>{
+test('官方 API 初始化：不隐藏控件、自動播放並提供 origin',()=>{
   const h=harness();h.context.onYouTubeIframeAPIReady();
   assert.equal(h.options.videoId,'abcdefghijk');
   assert.equal(h.options.playerVars.controls,1);
-  assert.equal(h.options.playerVars.autoplay,0);
+  assert.equal(h.options.playerVars.autoplay,1);
   assert.equal(h.options.playerVars.playsinline,1);
+  assert.equal(h.options.playerVars.fs,1);
   assert.equal(h.options.playerVars.origin,'https://app.example.newslive');
+  h.options.events.onReady();
+  assert.deepEqual(h.calls,['play']);
   assert.match(h.html,/https:\/\/www\.youtube\.com\/iframe_api/);
   assert.match(h.html,/strict-origin-when-cross-origin/);
 });
