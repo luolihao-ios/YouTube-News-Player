@@ -497,7 +497,11 @@ final class NewsStore: ObservableObject {
             if let sharedFeed, !AppConfiguration.hasDirectAPIKey {
                 videos = try await sharedFeed.liveVideos(channelID: resolved.id)
             } else if let sharedFeed {
-                videos = (try? await sharedFeed.liveVideos(channelID: resolved.id)) ?? (try await api.liveVideos(channelID: resolved.id))
+                if let fetched = try? await sharedFeed.liveVideos(channelID: resolved.id) {
+                    videos = fetched
+                } else {
+                    videos = try await api.liveVideos(channelID: resolved.id)
+                }
             } else {
                 videos = try await api.liveVideos(channelID: resolved.id)
             }
