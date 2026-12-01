@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#ef1f30"/><g fill="none" stroke="white" stroke-width="43"><path d="M624 374 A178 178 0 0 1 624 650 M400 650 A178 178 0 0 1 400 374 M701 279 A300 300 0 0 1 701 745 M323 745 A300 300 0 0 1 323 279"/></g><circle cx="512" cy="512" r="77" fill="white"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#04060d"/>
+      <stop offset="55%" stop-color="#080d1a"/>
+      <stop offset="100%" stop-color="#0a1328"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="82%" cy="14%" r="72%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet" cx="16%" cy="84%" r="72%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="45%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glowCyan)"/>
+  <rect width="1024" height="1024" fill="url(#glowViolet)"/>
+  <rect x="68" y="68" width="888" height="888" rx="186" fill="#94a3b8" fill-opacity="0.06" stroke="#67e8f9" stroke-opacity="0.25" stroke-width="6"/>
+  <g fill="none" stroke="url(#brand)" stroke-width="46" stroke-linecap="round">
+    <path d="M638 372 A188 188 0 0 1 638 652 M386 652 A188 188 0 0 1 386 372"/>
+    <path d="M722 279 A314 314 0 0 1 722 745 M302 745 A314 314 0 0 1 302 279"/>
+  </g>
+  <circle cx="512" cy="512" r="108" fill="#22d3ee" fill-opacity="0.20"/>
+  <circle cx="512" cy="512" r="76" fill="#eef4ff"/>
+  <polygon points="501,482 501,542 551,512" fill="#080d1a"/>
+</svg>

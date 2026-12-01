@@ -7,7 +7,7 @@ struct NewsLiveApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #endif
     @StateObject private var store: NewsStore
-    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("appearance") private var appearance = "dark"
 
     init() {
         let initialStore = NewsStore()
@@ -15,7 +15,6 @@ struct NewsLiveApp: App {
         // 僅用于采集真实页面；不填充收藏、不触发播放或同意播放器条款。
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "--capture-tab"), arguments.indices.contains(index + 1) {
-            initialStore.authState = .signedIn
             switch arguments[index + 1] {
             case "home": initialStore.selectedTab = .home
             case "channels": initialStore.selectedTab = .channels
@@ -31,24 +30,20 @@ struct NewsLiveApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if store.authState == .signedIn {
-                    #if os(iOS)
-                    RootView()
-                    #else
-                    DesktopRootView()
-                        .frame(minWidth: 900, minHeight: 620)
-                    #endif
-                } else {
-                    SignInGateView()
-                }
+                #if os(iOS)
+                RootView()
+                #else
+                DesktopRootView()
+                    .frame(minWidth: 960, minHeight: 640)
+                #endif
             }
             .environmentObject(store)
-            .tint(.newsRed)
+            .tint(.tvCyan)
             .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
             .task { await store.checkAuthSession() }
         }
         #if os(macOS) || os(visionOS)
-        .defaultSize(width: 1200, height: 820)
+        .defaultSize(width: 1240, height: 840)
         #endif
     }
 }

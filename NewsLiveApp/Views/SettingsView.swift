@@ -2,8 +2,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: NewsStore
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var updates = UpdateChecker()
-    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("appearance") private var appearance = "dark"
     @AppStorage("historyEnabled") private var historyEnabled = false
     @AppStorage("playerConsent.v1") private var playerConsent = false
     @State private var confirmClear = false
@@ -14,19 +15,20 @@ struct SettingsView: View {
     @State private var hasYouTubeSession: Bool?
     @State private var showingSignIn = false
 
+    private var theme: TVTheme { TVTheme(colorScheme: colorScheme) }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     HStack(spacing: 14) {
-                        Image(systemName: "dot.radiowaves.left.and.right")
-                            .font(.title2)
-                            .foregroundStyle(.white)
-                            .frame(width: 56, height: 56)
-                            .background(Color.newsRed, in: RoundedRectangle(cornerRadius: 15))
+                        TVBrandMark(size: 56)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("新聞直播").font(.title3.bold())
-                            Text("全球時事・一眼掌握").font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 4) {
+                                Text("新聞").font(.title3.weight(.heavy)).foregroundStyle(theme.primaryText)
+                                Text("直播").font(.title3.weight(.heavy)).foregroundStyle(theme.accent)
+                            }
+                            Text("全球時事・一眼掌握").font(.caption).foregroundStyle(theme.mutedText)
                         }
                     }
                     .padding(.vertical, 6)
@@ -34,11 +36,11 @@ struct SettingsView: View {
 
                 Section {
                     HStack {
-                        Text("Google / YouTube 帳號")
+                        Text("Google / YouTube 帳號（選用）")
                         Spacer()
                         if let hasYouTubeSession {
-                            Text(hasYouTubeSession ? "已登入" : "未登入")
-                                .foregroundStyle(hasYouTubeSession ? Color.newsStatusOK : .secondary)
+                            Text(hasYouTubeSession ? "已登入" : "未登入（遊客觀看）")
+                                .foregroundStyle(hasYouTubeSession ? theme.statusOKText : theme.mutedText)
                         } else {
                             ProgressView().controlSize(.small)
                         }
@@ -55,14 +57,14 @@ struct SettingsView: View {
                 } header: {
                     Text("帳號與播放會話")
                 } footer: {
-                    Text("登入狀態僅儲存在本機播放器內，不會自動匯入或影響 Safari。")
+                    Text("本 App 無需登入即可直接瀏覽與收看公開新聞直播。若您所在網路或代理環境遇到 YouTube 驗證提示，可選擇在此登入自有 Google 帳號；登入狀態僅儲存在本機播放器內，不會影響 Safari。")
                 }
 
                 Section {
                     Picker("外觀", selection: $appearance) {
+                        Text("深色").tag("dark")
                         Text("跟隨系統").tag("system")
                         Text("淺色").tag("light")
-                        Text("深色").tag("dark")
                     }
                     Toggle("保存最近觀看", isOn: $historyEnabled)
                         .onChange(of: historyEnabled) { _, enabled in if !enabled { store.clearHistory() } }
@@ -126,7 +128,7 @@ struct SettingsView: View {
                                 Spacer()
                                 if updates.newerVersion != nil {
                                     Image(systemName: "arrow.down.circle.fill")
-                                        .foregroundStyle(Color.newsRed)
+                                        .foregroundStyle(theme.accent)
                                         .accessibilityLabel("有新版本")
                                 }
                                 Text(AppConfiguration.version).foregroundStyle(.secondary)
@@ -166,7 +168,10 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background { TVAmbientBackground() }
             .navigationTitle("設定")
+            .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 #if DEBUG && !STORE_SCREENSHOTS
                 debugKey = UserDefaults.standard.string(forKey: "debugAPIKey") ?? ""
@@ -185,7 +190,7 @@ struct SettingsView: View {
             }
             .confirmationDialog("清除收藏、觀看記錄、快取、YouTube 播放資料與播放同意？", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("清除所有本機資料", role: .destructive) {
-                    store.clearAllLocalData { appearance = "system" }
+                    store.clearAllLocalData { appearance = "dark" }
                     historyEnabled = false
                     playerConsent = false
                     clearPlayerData(clearDiagnostics: true, signOutAfter: true)
@@ -227,7 +232,7 @@ struct PrivacyView: View {
             }
             Section("YouTube / Google") {
                 Text("頻道、縮略圖和直播資料透過 YouTube Data API 與 Google 圖片服務載入。這些網路連線會向服務提供者傳送 IP 位址與必要請求資訊。")
-                Text("登入與播放由 YouTube 和 Google 官方頁面提供。App 會在此裝置保存登入與播放所需的網站資料，可於設定清除。YouTube / Google 依其服務條款與隱私政策處理 IP 位址、裝置、Cookie 及播放互動等資訊。")
+                Text("播放由 YouTube 官方嵌入式播放器提供；若您主動選擇登入，登入流程僅在播放器內直接與 Google / YouTube 進行。App 會在此裝置保存播放所需的網站資料，可於設定清除。YouTube / Google 依其服務條款與隱私政策處理 IP 位址、裝置、Cookie 及播放互動等資訊。")
                 Text("Safari 的 YouTube 登入與驗證資料不會匯入本 App；清除 App 的播放資料也不會登出 Safari。")
                 Text("播放診斷日誌僅保存在本機，不含 Cookie、Token 或 API Key。只有自行使用「匯出播放診斷」分享時，檔案才會傳給您選擇的接收者。")
                 Text("App 不提取媒體地址、不下載影音、不跳過或遮蔽廣告。播放可用性、廣告及地區限制由 YouTube 和內容提供者控制。")

@@ -18,15 +18,16 @@ DEFAULT_COPYRIGHT = '© 2026 YouTubeNewsLive'
 EXCLUDED_TERRITORIES = {'CHN'}
 
 REVIEW_NOTES = (
-    'YouTubeNewsLive is an independent live news TV guide for iOS, iPadOS, macOS, and visionOS.\n\n'
+    'YouTubeNewsLive is an independent live news TV dashboard for iOS, iPadOS, macOS, and visionOS.\n\n'
     'Review Notes:\n'
-    '1. No paid features or in-app purchases: all news channels, search, favorites, sleep timer, and custom channel tools are free to use.\n'
-    '2. Playback & Google Sign-In: Live broadcasts play inside the official YouTube embedded player (WKWebView). '
-    'Depending on the broadcaster or YouTube anti-bot/age checks in some regions, users may optionally sign into their own Google/YouTube account '
-    'either from the initial prompt or Settings; signing in can also be skipped on the main screen to browse the live channel guide and play open embeds.\n'
-    '3. Cloudflare Worker feed relay: Curated channel live status and channel identity resolution are fetched from our stateless Cloudflare Worker '
+    '1. No account or login required: The app launches directly into the live news dashboard with no sign-in gate. '
+    'No demo account or password is required to test any feature (live playback, channel guide, favorites, custom channels, sleep timer, and settings are all immediately accessible).\n'
+    '2. Optional Google Sign-In for network verification: Live broadcasts play inside the official YouTube embedded player (WKWebView). '
+    'An optional "Sign In" button is provided in the header and Settings solely for users whose region or proxy triggers YouTube\'s embedded player anti-bot verification.\n'
+    '3. No paid features or in-app purchases: All features are completely free.\n'
+    '4. Cloudflare Worker feed relay: Curated channel live status and channel identity resolution are fetched from our stateless Cloudflare Worker '
     'cache backed by the official YouTube Data API v3.\n'
-    '4. Landscape & fullscreen: Rotating iPhone to landscape or tapping fullscreen keeps active playback running smoothly.'
+    '5. Landscape & fullscreen: Rotating iPhone to landscape or tapping fullscreen keeps active playback running smoothly.'
 )
 
 AGE_RATING_NONE_FIELDS = (

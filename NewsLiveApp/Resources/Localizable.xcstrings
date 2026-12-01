@@ -420,6 +420,90 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloudflare Worker URL (Optional)" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Cloudflare Worker 网址（选填）" } }
       }
+    },
+    "新聞" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "News" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新闻" } }
+      }
+    },
+    "登入" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign In" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录" } }
+      }
+    },
+    "選一台頻道開始看" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Select a Channel to Watch" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选一台频道开始看" } }
+      }
+    },
+    "已登入 Google 帳號" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Signed in to Google" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已登录 Google 账号" } }
+      }
+    },
+    "已清除 Google 登入狀態" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cleared Google sign-in session" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已清除 Google 登录状态" } }
+      }
+    },
+    "Google / YouTube 帳號（選用）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Google / YouTube Account (Optional)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Google / YouTube 账号（可选）" } }
+      }
+    },
+    "未登入（遊客觀看）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Guest Mode" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未登录（游客观看）" } }
+      }
+    },
+    "共 %lld 台（%lld 台直播中），已列出 %lld 台" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld channels (%2$lld live) · %3$lld shown" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "共 %1$lld 台（%2$lld 台直播中），已列出 %3$lld 台" } }
+      }
+    },
+    "影音透過 YouTube 官方播放器提供，不轉存亦不重播。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Streams play via the official YouTube player without restreaming or caching video." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "影音通过 YouTube 官方播放器提供，不转存也不重播。" } }
+      }
+    },
+    "點選右側頻道立即收看，影音一律由 YouTube 官方播放器提供，不轉存亦不重播。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Select any channel on the right to watch via the official YouTube embedded player." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "点击右侧频道立即收看，影音一律由 YouTube 官方播放器提供，不转存也不重播。" } }
+      }
+    },
+    "直播狀態由 YouTube Data API 定期更新。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live status is updated periodically via YouTube Data API." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "直播状态由 YouTube Data API 定期更新。" } }
+      }
+    },
+    "播放由 YouTube 官方播放器提供；畫質、字幕與全螢幕可於播放器內控制。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Powered by the official YouTube player. Quality, captions, and fullscreen are controlled inside the player." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "播放由 YouTube 官方播放器提供；画质、字幕与全屏可在播放器内控制。" } }
+      }
+    },
+    "本 App 無需登入即可直接瀏覽與收看公開新聞直播。若您所在網路或代理環境遇到 YouTube 驗證提示，可選擇在此登入自有 Google 帳號；登入狀態僅儲存在本機播放器內，不會影響 Safari。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No sign-in is required to browse and watch public live news streams. Optional Google Sign-In is available here if your network or proxy triggers YouTube verification; session cookies stay local to this app." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本 App 无需登录即可直接浏览与收看公开新闻直播。若您所在网络或代理环境遇到 YouTube 验证提示，可选择在此登录自有 Google 账号；登录状态仅保存在本机播放器内，不会影响 Safari。" } }
+      }
+    },
+    "本 App 無需登入即可瀏覽並收看公開新聞直播。若您的網路或代理環境觸發 YouTube 驗證，可選用此處登入自有 Google 帳號；登入狀態僅保存在本 App 播放器內，不與 Safari 共用。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No sign-in is required to browse and watch public live news streams. Optional Google Sign-In is available here if your network or proxy triggers YouTube verification; session cookies stay local to this app." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本 App 无需登录即可浏览并收看公开新闻直播。若您的网络或代理环境触发 YouTube 验证，可选用此处登录自有 Google 账号；登录状态仅保存在本 App 播放器内，不与 Safari 共用。" } }
+      }
     }
   },
   "version" : "1.0"

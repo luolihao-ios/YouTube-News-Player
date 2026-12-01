@@ -1,4 +1,4 @@
-"""固定 iPhone 登入前置頁、原位播放頁與內嵌登入的連接，實際登入仍須用 iPhone 驗證。"""
+"""固定無強制登入牆的啟動入口、原位播放頁與可選內嵌 Google 登入的連接，實際播放仍須用真機驗證。"""
 from pathlib import Path
 import unittest
 
@@ -11,16 +11,30 @@ def source(path):
 
 
 class IPhoneLoginFlowTests(unittest.TestCase):
-    def test_app_entry_and_sign_in_gate_use_single_google_login_flow(self):
+    def test_app_entry_launches_directly_without_blocking_sign_in_gate(self):
         app = source("NewsLiveApp/NewsLiveApp.swift")
-        self.assertIn("store.authState == .signedIn", app)
-        self.assertIn("SignInGateView()", app)
+        self.assertNotIn("SignInGateView", app)
+        self.assertFalse((ROOT / "NewsLiveApp/Shared/SignInGateView.swift").exists())
+        self.assertIn("RootView()", app)
+        self.assertIn("DesktopRootView()", app)
         self.assertIn("store.checkAuthSession()", app)
 
-        gate = source("NewsLiveApp/Shared/SignInGateView.swift")
-        self.assertIn("使用 Google 帳號登入", gate)
-        self.assertIn("YouTubeSignInView", gate)
-        self.assertIn("store.markSignedIn()", gate)
+    def test_optional_google_sign_in_remains_accessible_on_all_platforms(self):
+        home = source("NewsLiveApp/Views/HomeView.swift")
+        self.assertIn("YouTubeSignInView", home)
+        self.assertIn("store.markSignedIn()", home)
+
+        settings = source("NewsLiveApp/Views/SettingsView.swift")
+        self.assertIn("使用 Google 帳號登入", settings)
+        self.assertIn("YouTubeSignInView", settings)
+
+        desktop_root = source("NewsLiveApp/Desktop/DesktopRootView.swift")
+        self.assertIn("YouTubeSignInView", desktop_root)
+        self.assertIn("store.markSignedIn()", desktop_root)
+
+        desktop_settings = source("NewsLiveApp/Desktop/DesktopSettingsView.swift")
+        self.assertIn("使用 Google 帳號登入", desktop_settings)
+        self.assertIn("YouTubeSignInView", desktop_settings)
 
     def test_inline_player_and_playback_entry_use_app_owned_sign_in(self):
         root = source("NewsLiveApp/Views/RootView.swift")

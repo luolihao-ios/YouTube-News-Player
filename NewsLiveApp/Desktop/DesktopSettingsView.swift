@@ -2,8 +2,9 @@ import SwiftUI
 
 struct DesktopSettingsView: View {
     @EnvironmentObject private var store: NewsStore
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var updates = UpdateChecker()
-    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("appearance") private var appearance = "dark"
     @AppStorage("historyEnabled") private var historyEnabled = false
     @AppStorage("playerConsent.v1") private var playerConsent = false
     @State private var confirmClear = false
@@ -11,30 +12,32 @@ struct DesktopSettingsView: View {
     @State private var hasYouTubeSession: Bool?
     @State private var showingSignIn = false
 
+    private var theme: TVTheme { TVTheme(colorScheme: colorScheme) }
+
     var body: some View {
         Form {
             Section {
                 HStack(spacing: 16) {
-                    Image(systemName: "dot.radiowaves.left.and.right")
-                        .font(.system(size: 28, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(width: 62, height: 62)
-                        .background(Color.newsRed, in: RoundedRectangle(cornerRadius: 16))
+                    TVBrandMark(size: 60)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("YouTubeNewsLive").font(.title2.bold())
-                        Text("全球時事・一眼掌握").font(.subheadline).foregroundStyle(.secondary)
+                        HStack(spacing: 5) {
+                            Text("新聞").font(.title2.weight(.heavy)).foregroundStyle(theme.primaryText)
+                            Text("直播").font(.title2.weight(.heavy)).foregroundStyle(theme.accent)
+                            Text("· YouTubeNewsLive").font(.subheadline.weight(.medium)).foregroundStyle(theme.mutedText)
+                        }
+                        Text("全球時事・一眼掌握").font(.subheadline).foregroundStyle(theme.mutedText)
                     }
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 10)
             }
 
             Section {
                 HStack {
-                    Text("Google / YouTube 帳號")
+                    Text("Google / YouTube 帳號（選用）")
                     Spacer()
                     if let hasYouTubeSession {
-                        Text(hasYouTubeSession ? "已登入" : "未登入")
-                            .foregroundStyle(hasYouTubeSession ? Color.newsStatusOK : .secondary)
+                        Text(hasYouTubeSession ? "已登入" : "未登入（遊客觀看）")
+                            .foregroundStyle(hasYouTubeSession ? theme.statusOKText : theme.mutedText)
                     } else {
                         ProgressView().controlSize(.small)
                     }
@@ -51,14 +54,14 @@ struct DesktopSettingsView: View {
             } header: {
                 Text("帳號與播放會話")
             } footer: {
-                Text("登入狀態僅保存在本 App 的播放器內，不與 Safari 共用。")
+                Text("本 App 無需登入即可瀏覽並收看公開新聞直播。若您的網路或代理環境觸發 YouTube 驗證，可選用此處登入自有 Google 帳號；登入狀態僅保存在本 App 播放器內，不與 Safari 共用。")
             }
 
             Section {
                 Picker("外觀", selection: $appearance) {
+                    Text("深色").tag("dark")
                     Text("跟隨系統").tag("system")
                     Text("淺色").tag("light")
-                    Text("深色").tag("dark")
                 }
                 Toggle("保存最近觀看", isOn: $historyEnabled)
                     .onChange(of: historyEnabled) { _, enabled in if !enabled { store.clearHistory() } }
@@ -122,7 +125,7 @@ struct DesktopSettingsView: View {
                             Spacer()
                             if updates.newerVersion != nil {
                                 Image(systemName: "arrow.down.circle.fill")
-                                    .foregroundStyle(Color.newsRed)
+                                    .foregroundStyle(theme.accent)
                                     .accessibilityLabel("有新版本")
                             }
                             Text(AppConfiguration.version).foregroundStyle(.secondary)
@@ -141,6 +144,8 @@ struct DesktopSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background { TVAmbientBackground() }
         .navigationTitle("設定")
         .task {
             hasYouTubeSession = await PlayerWebData.hasYouTubeSession()
@@ -154,7 +159,7 @@ struct DesktopSettingsView: View {
         }
         .confirmationDialog("清除收藏、觀看記錄、快取、YouTube 播放資料與播放同意？", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("清除所有本機資料", role: .destructive) {
-                store.clearAllLocalData { appearance = "system" }
+                store.clearAllLocalData { appearance = "dark" }
                 historyEnabled = false
                 playerConsent = false
                 clearPlayerData(clearDiagnostics: true, signOutAfter: true)

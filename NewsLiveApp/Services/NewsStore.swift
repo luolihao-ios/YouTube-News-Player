@@ -241,24 +241,19 @@ final class NewsStore: ObservableObject {
     }
 
     func checkAuthSession() async {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--capture-tab") {
-            authState = .signedIn
-            return
-        }
-        #endif
         let present = await PlayerWebData.hasYouTubeSession()
         authState = present ? .signedIn : .signedOut
     }
 
     func markSignedIn() {
         authState = .signedIn
+        showToast(String(localized: "已登入 Google 帳號"))
     }
 
     func markSignedOut() {
         PlayerSession.pauseCurrent()
-        activeChannel = nil
         authState = .signedOut
+        showToast(String(localized: "已清除 Google 登入狀態"))
     }
 
     /// 在目前主畫面直接載入並播放該頻道，不額外彈出播放器視窗。

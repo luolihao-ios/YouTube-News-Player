@@ -19,6 +19,7 @@ struct RootView: View {
                 .tabItem { Label("設定", systemImage: "gearshape") }
                 .tag(AppTab.settings)
         }
+        .tint(.tvCyan)
         .overlay(alignment: .top) {
             if let message = store.toastMessage {
                 ToastBanner(message: message)

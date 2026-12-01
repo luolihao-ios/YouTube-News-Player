@@ -4,7 +4,7 @@ import NewsCore
 struct ChannelLogo: View {
     let channel: ChannelSeed
     var url: URL?
-    var size: CGFloat = 48
+    var size: CGFloat = 40
 
     var body: some View {
         ChannelAvatar(channel: channel, url: url, size: size)
@@ -20,85 +20,97 @@ struct LiveBadge: View {
 }
 
 struct CategoryPicker: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Binding var selection: ChannelCategory?
     var allTitle = String(localized: "全部")
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 9) {
+            HStack(spacing: 8) {
                 chip(allTitle, value: nil)
                 ForEach(ChannelCategory.allCases) { chip($0.localizedTitle, value: $0) }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.vertical, 4)
         }
     }
 
     private func chip(_ title: String, value: ChannelCategory?) -> some View {
-        Button { withAnimation(.easeInOut(duration: 0.18)) { selection = value } } label: {
+        let theme = TVTheme(colorScheme: colorScheme)
+        let selected = selection == value
+        return Button { withAnimation(.easeInOut(duration: 0.16)) { selection = value } } label: {
             Text(title)
-                .font(.subheadline.weight(selection == value ? .semibold : .medium))
-                .padding(.horizontal, 15)
-                .padding(.vertical, 8)
-                .foregroundStyle(selection == value ? .white : .primary)
-                .background(selection == value ? Color.newsRed : Color(uiColor: .tertiarySystemFill), in: Capsule())
+                .font(.caption.weight(selected ? .semibold : .medium))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7)
+                .foregroundStyle(selected ? theme.actionText : theme.mutedText)
+                .background(selected ? theme.actionBg : theme.chipBg, in: Capsule())
+                .overlay {
+                    Capsule()
+                        .stroke(selected ? theme.actionBorder : theme.chipBorder, lineWidth: 1)
+                }
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selection == value ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
+/// 012.tw/tool-tv 風格頻道清單列（用於頻道頁與收藏頁，無 YouTube 樣式縮略圖）。
 struct ChannelRow: View {
     @EnvironmentObject private var store: NewsStore
+    @Environment(\.colorScheme) private var colorScheme
     let channel: ChannelSeed
     var favoriteAction = true
 
+    private var theme: TVTheme { TVTheme(colorScheme: colorScheme) }
     private var isSelected: Bool { store.activeChannel?.id == channel.id }
+    private var snapshot: ChannelSnapshot? { store.snapshots[channel.id] }
+    private var liveVideo: LiveVideo? { snapshot?.videos.first }
+    private var isLiveNow: Bool { snapshot?.isFresh == true && liveVideo != nil }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Button { store.open(channel) } label: {
-                HStack(spacing: 12) {
-                    ChannelAvatar(channel: channel, url: store.thumbnailURL(for: channel), size: 46)
+                HStack(spacing: 11) {
+                    ChannelAvatar(channel: channel, url: store.thumbnailURL(for: channel), size: 36)
+
                     VStack(alignment: .leading, spacing: 3) {
                         Text(channel.name)
-                            .font(.headline)
-                            .foregroundStyle(isSelected ? Color.newsRed : .primary)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(isSelected ? theme.accent : theme.primaryText)
                             .lineLimit(1)
-                        Text(channel.subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        HStack(spacing: 4) {
+
+                        HStack(spacing: 6) {
+                            Text("\(channel.category.localizedTitle) · YouTube")
+                                .foregroundStyle(theme.mutedText)
+
                             if store.loading.contains(channel.id) {
                                 ProgressView().controlSize(.mini)
-                            } else if store.isLive(channel) {
-                                Image(systemName: "person.fill")
-                                    .foregroundStyle(Color.newsRed)
-                                    .font(.caption2)
+                            } else if isLiveNow {
+                                HStack(spacing: 3) {
+                                    Circle()
+                                        .fill(theme.liveDotColor)
+                                        .frame(width: 6, height: 6)
+                                    Text(liveVideo?.viewerText ?? String(localized: "直播中"))
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(theme.liveDotColor)
+                                }
+                            } else {
+                                Text(store.statusText(channel))
+                                    .foregroundStyle(theme.mutedText.opacity(0.85))
                             }
-                            Text(store.statusText(channel))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
                         }
+                        .font(.caption2)
+                        .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if let snapshot = store.snapshots[channel.id], let video = snapshot.videos.first {
-                        CachedAsyncImage(url: video.thumbnailURL, contentMode: .fill) {
-                            Color.gray.opacity(0.12)
-                        }
-                        .frame(width: 96, height: 54)
-                        .clipped()
-                        .overlay(alignment: .bottomTrailing) {
-                            LiveStatusPill(cached: !snapshot.isFresh).padding(4)
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    if isLiveNow {
+                        LiveStatusPill(cached: false)
                     } else {
                         Image(systemName: "play.circle")
-                            .font(.title2.weight(.light))
-                            .foregroundStyle(.tertiary)
+                            .font(.title3.weight(.light))
+                            .foregroundStyle(theme.mutedText.opacity(0.65))
                     }
                 }
                 .contentShape(Rectangle())
@@ -108,26 +120,42 @@ struct ChannelRow: View {
             if favoriteAction {
                 Button { store.toggleFavorite(channel) } label: {
                     Image(systemName: store.isFavorite(channel) ? "heart.fill" : "heart")
-                        .font(.body)
-                        .foregroundStyle(store.isFavorite(channel) ? Color.newsRed : .secondary)
-                        .frame(width: 32, height: 44)
+                        .font(.subheadline)
+                        .foregroundStyle(store.isFavorite(channel) ? theme.accent : theme.mutedText.opacity(0.75))
+                        .frame(width: 32, height: 38)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(store.isFavorite(channel) ? "取消收藏 \(channel.name)" : "收藏 \(channel.name)")
             }
         }
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(isSelected ? theme.selectedRowBg : Color.clear)
+        .overlay(alignment: .leading) {
+            if isSelected {
+                Rectangle()
+                    .fill(theme.selectedBar)
+                    .frame(width: 3)
+            }
+        }
     }
 }
 
 struct SectionHeading: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     var actionTitle: String?
     var action: (() -> Void)?
 
     var body: some View {
-        HStack {
-            Text(title).font(.title3.bold())
+        let theme = TVTheme(colorScheme: colorScheme)
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(theme.brandGradient)
+                .frame(width: 4, height: 17)
+            Text(title)
+                .font(.title3.bold())
+                .foregroundStyle(theme.primaryText)
             Spacer()
             if let actionTitle, let action {
                 Button(action: action) {
@@ -136,7 +164,7 @@ struct SectionHeading: View {
                         Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
                     }
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.accent)
                 }
             }
         }
@@ -144,18 +172,27 @@ struct SectionHeading: View {
 }
 
 struct MessageCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     let symbol: String
     let title: String
     let message: String
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol).font(.largeTitle.weight(.light)).foregroundStyle(Color.newsRed)
-            Text(title).font(.headline)
-            Text(message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        let theme = TVTheme(colorScheme: colorScheme)
+        VStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.title.weight(.light))
+                .foregroundStyle(theme.accent)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(theme.primaryText)
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(theme.mutedText)
+                .multilineTextAlignment(.center)
         }
-        .padding(24)
+        .padding(20)
         .frame(maxWidth: .infinity)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .tvGlassCard(cornerRadius: 16, colorScheme: colorScheme)
     }
 }

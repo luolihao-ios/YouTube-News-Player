@@ -1,11 +1,12 @@
 import SwiftUI
 import NewsCore
 
-/// 原位內嵌 YouTube 官方播放器與正在播放控制列；點選電視台後直接在此播放，不另開彈窗。
+/// 012.tw/tool-tv 風格原位播放器卡片（.tvx-play）：
 /// 全螢幕切換與螢幕旋轉期間保持單一永久 videoContainer 節點，避免 WKWebView 銷毀黑屏或中斷播放。
 struct PlayerView: View {
     @EnvironmentObject private var store: NewsStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
 
     let channel: ChannelSeed?
     var availableChannels: [ChannelSeed] = []
@@ -40,6 +41,8 @@ struct PlayerView: View {
         self._isNativeFullscreen = isNativeFullscreen
     }
 
+    private var theme: TVTheme { TVTheme(colorScheme: colorScheme) }
+
     private var snapshot: ChannelSnapshot? {
         guard let channel else { return nil }
         return store.snapshots[channel.id]
@@ -50,7 +53,7 @@ struct PlayerView: View {
     }
 
     private var resolvedVideoSize: CGSize {
-        let baseWidth = containerSize.width > 0 ? containerSize.width : 360
+        let baseWidth = containerSize.width > 0 ? containerSize.width : 340
         if isFullscreen {
             let availW = max(200, baseWidth - 56)
             let availH = max(200, containerSize.height > 0 ? containerSize.height : 360)
@@ -64,21 +67,21 @@ struct PlayerView: View {
 
     var body: some View {
         let videoSize = resolvedVideoSize
-        VStack(alignment: .leading, spacing: isFullscreen ? 0 : (compact ? 8 : 12)) {
+        VStack(alignment: .leading, spacing: isFullscreen ? 0 : 10) {
             HStack(spacing: 0) {
                 ZStack {
-                    Color.newsPlayerBackdrop
+                    Color.tvVideoWell
                     videoContainer
                         .frame(width: videoSize.width, height: videoSize.height)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(maxHeight: isFullscreen ? .infinity : videoSize.height)
-                .background(Color.newsPlayerBackdrop)
-                .clipShape(RoundedRectangle(cornerRadius: isFullscreen ? 0 : (compact ? 12 : 16), style: .continuous))
+                .background(Color.tvVideoWell)
+                .clipShape(RoundedRectangle(cornerRadius: isFullscreen ? 0 : 12, style: .continuous))
                 .overlay {
                     if !isFullscreen {
-                        RoundedRectangle(cornerRadius: compact ? 12 : 16, style: .continuous)
-                            .stroke(.white.opacity(0.10), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(theme.videoWellBorder, lineWidth: 1)
                     }
                 }
 
@@ -92,17 +95,21 @@ struct PlayerView: View {
                 if let channel {
                     nowPlayingSection(for: channel)
                 } else {
-                    HStack(spacing: 8) {
-                        Text("尚未選擇頻道")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("點擊下方任一電視台立即播放")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                    }
-                    .padding(.horizontal, 4)
+                    idleFooterSection
                 }
+            }
+        }
+        .padding(isFullscreen ? 0 : 12)
+        .background {
+            if !isFullscreen {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(theme.glassFill)
+            }
+        }
+        .overlay {
+            if !isFullscreen {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(theme.glassBorder, lineWidth: 1)
             }
         }
         .task(id: channel?.id) {
@@ -120,6 +127,16 @@ struct PlayerView: View {
             hasSession = present
             PlaybackDiagnostics.shared.record("playback_session_checked", fields: ["sessionPresent": String(present)])
             await store.refresh(channel)
+        }
+        .onChange(of: store.authState) { _, state in
+            guard channel != nil else { return }
+            let nextSession = (state == .signedIn)
+            if hasSession != nextSession {
+                hasSession = nextSession
+                if nextSession {
+                    retry()
+                }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { session.pause() }
@@ -142,14 +159,46 @@ struct PlayerView: View {
         }
     }
 
+    private var idleFooterSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("尚未選擇頻道")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(theme.mutedText)
+            HStack(spacing: 8) {
+                Text("在 YouTube 開啟")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(theme.actionText.opacity(0.45))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(theme.actionBg.opacity(0.5), in: Capsule())
+                    .overlay {
+                        Capsule().stroke(theme.actionBorder.opacity(0.5), lineWidth: 1)
+                    }
+                Text("複製網址")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(theme.actionText.opacity(0.45))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(theme.actionBg.opacity(0.5), in: Capsule())
+                    .overlay {
+                        Capsule().stroke(theme.actionBorder.opacity(0.5), lineWidth: 1)
+                    }
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
     private var fullscreenSideControls: some View {
         VStack(spacing: 14) {
             Button { toggleFullscreen(false) } label: {
                 Image(systemName: "arrow.down.right.and.arrow.up.left")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.tvCyanBright)
                     .frame(width: 40, height: 40)
-                    .background(.white.opacity(0.14), in: Circle())
+                    .background(Color.tvCyan.opacity(0.16), in: Circle())
+                    .overlay {
+                        Circle().stroke(Color.tvCyanBright.opacity(0.35), lineWidth: 1)
+                    }
             }
             .accessibilityLabel("退出全螢幕")
 
@@ -159,7 +208,7 @@ struct PlayerView: View {
                 } label: {
                     Image(systemName: "chevron.up")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(.white.opacity(0.88))
                         .frame(width: 36, height: 36)
                         .background(.white.opacity(0.10), in: Circle())
                 }
@@ -170,7 +219,7 @@ struct PlayerView: View {
                 } label: {
                     Image(systemName: "chevron.down")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(.white.opacity(0.88))
                         .frame(width: 36, height: 36)
                         .background(.white.opacity(0.10), in: Circle())
                 }
@@ -179,7 +228,7 @@ struct PlayerView: View {
         }
         .frame(width: 56)
         .padding(.vertical, 12)
-        .background(Color.newsPlayerBackdrop)
+        .background(Color.tvVideoWell)
     }
 
     @ViewBuilder
@@ -230,26 +279,25 @@ struct PlayerView: View {
             } else {
                 VStack(spacing: 10) {
                     if hasSession == nil || store.loading.contains(channel.id) {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(.tvCyanBright)
                         Text("正在尋找直播…")
                             .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(Color.tvTextLight.opacity(0.85))
                     } else {
                         Image(systemName: "video.slash")
                             .font(.system(size: 28, weight: .light))
-                            .foregroundStyle(.white.opacity(0.8))
+                            .foregroundStyle(Color.tvTextMutedDark)
                         Text("暫時沒有可嵌入的直播")
                             .font(.headline)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.tvTextLight)
                         HStack(spacing: 10) {
                             Button("更新直播") { retry() }
-                                .buttonStyle(.bordered)
-                                .tint(.white)
-                            Link("在 YouTube 開啟", destination: channel.channelURL)
-                                .buttonStyle(.borderedProminent)
-                                .tint(Color.newsRed)
+                                .buttonStyle(TVCapsuleActionStyle(compact: true))
+                            Link(destination: channel.channelURL) {
+                                Text("在 YouTube 開啟")
+                                    .tvCapsuleLabel(emphasized: true, compact: true, colorScheme: colorScheme)
+                            }
                         }
-                        .font(.caption)
                     }
                 }
                 .padding(16)
@@ -259,13 +307,13 @@ struct PlayerView: View {
             VStack(spacing: 10) {
                 Image(systemName: "play.fill")
                     .font(.system(size: 30))
-                    .foregroundStyle(Color.newsCyan)
-                Text("選一台電視台開始觀看")
-                    .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.tvCyanBright)
+                Text("選一台頻道開始看")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color.tvTextLight)
                 Text("播放器是 YouTube 官方的・點選下方頻道後立即載入")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.68))
+                    .foregroundStyle(Color.tvTextMutedDark)
                     .multilineTextAlignment(.center)
             }
             .padding(20)
@@ -278,29 +326,28 @@ struct PlayerView: View {
             if let backdropURL = video?.thumbnailURL ?? store.thumbnailURL(for: channel) {
                 CachedAsyncImage(url: backdropURL, contentMode: .fill) { Color.clear }
                     .blur(radius: 18)
-                    .opacity(0.35)
+                    .opacity(0.28)
             }
-            Color.black.opacity(0.55)
+            Color.tvVideoWell.opacity(0.76)
             VStack(spacing: 10) {
                 Image(systemName: "play.rectangle")
                     .font(.system(size: 28, weight: .light))
+                    .foregroundStyle(Color.tvCyanBright)
                 Text("使用 YouTube 官方播放器")
                     .font(.headline)
+                    .foregroundStyle(Color.tvTextLight)
                 Text("載入會連線至 YouTube / Google，並在本 App 保存網站資料，可於設定清除。")
                     .font(.caption)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.white.opacity(0.78))
-                HStack(spacing: 16) {
+                    .foregroundStyle(Color.tvTextMutedDark)
+                HStack(spacing: 14) {
                     Link("Google 隱私政策", destination: URL(string: "https://policies.google.com/privacy")!)
-                        .font(.caption)
-                        .foregroundStyle(Color.newsCyan)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.tvCyanBright)
                     Button("同意並載入") { playerConsent = true }
-                        .font(.caption.weight(.semibold))
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.newsRed)
+                        .buttonStyle(TVCapsuleActionStyle(emphasized: true, compact: true))
                 }
             }
-            .foregroundStyle(.white)
             .padding(16)
         }
     }
@@ -310,15 +357,16 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {
                 Text(channel.name)
-                    .font(.headline)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(theme.primaryText)
                     .lineLimit(1)
                 if video != nil {
                     LiveStatusPill(cached: snapshot?.isFresh != true)
                 }
                 if isPlaying {
                     HStack(spacing: 4) {
-                        Circle().fill(Color.newsStatusOK).frame(width: 6, height: 6)
-                        Text("播放中").font(.caption2).foregroundStyle(.secondary)
+                        Circle().fill(Color.tvStatusOK).frame(width: 6, height: 6)
+                        Text("播放中").font(.caption2).foregroundStyle(theme.statusOKText)
                     }
                 }
                 Spacer(minLength: 4)
@@ -340,15 +388,16 @@ struct PlayerView: View {
                         .accessibilityLabel("下一台")
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.mutedText)
                 }
                 Button {
                     toggleFullscreen(true)
                 } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(theme.actionText)
                         .frame(width: 28, height: 28)
+                        .background(theme.actionBg, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("全螢幕")
@@ -357,7 +406,7 @@ struct PlayerView: View {
                 } label: {
                     Image(systemName: showingDetails ? "info.circle.fill" : "info.circle")
                         .font(.title3)
-                        .foregroundStyle(showingDetails ? Color.newsRed : .secondary)
+                        .foregroundStyle(showingDetails ? theme.accent : theme.mutedText)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("直播詳情")
@@ -366,7 +415,7 @@ struct PlayerView: View {
             if let video {
                 Text(video.title)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.mutedText)
                     .lineLimit(showingDetails ? 3 : 1)
                 HStack(spacing: 10) {
                     if let viewers = video.viewerText {
@@ -375,11 +424,11 @@ struct PlayerView: View {
                     Text("更新於 \(video.fetchedAt.formatted(date: .omitted, time: .shortened))")
                 }
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(theme.mutedText.opacity(0.8))
             } else {
                 Text(channel.subtitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.mutedText)
                     .lineLimit(1)
             }
 
@@ -387,42 +436,62 @@ struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(errorText, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(Color.newsRed)
+                        .foregroundStyle(theme.errorText)
                         .fixedSize(horizontal: false, vertical: true)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             Button("重試") { retry() }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(TVCapsuleActionStyle(compact: true))
                             if playerError != nil {
                                 Button("Google 登入", action: showSignIn)
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(TVCapsuleActionStyle(emphasized: true, compact: true))
                             }
-                            Link("在 YouTube 開啟", destination: video?.watchURL ?? channel.channelURL)
-                                .buttonStyle(.bordered)
+                            Link(destination: video?.watchURL ?? channel.channelURL) {
+                                Text("在 YouTube 開啟")
+                                    .tvCapsuleLabel(compact: true, colorScheme: colorScheme)
+                            }
                             ShareLink(item: PlaybackDiagnostics.shared.fileURL) {
                                 Label("匯出診斷", systemImage: "square.and.arrow.up")
+                                    .tvCapsuleLabel(compact: true, colorScheme: colorScheme)
                             }
-                            .buttonStyle(.bordered)
                         }
-                        .font(.caption)
                     }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.newsRed.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                .background(theme.errorBg, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .stroke(theme.errorBorder, lineWidth: 1)
+                }
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    Button { toggleFullscreen(true) } label: {
-                        Label("全螢幕", systemImage: "arrow.up.left.and.arrow.down.right")
+                HStack(spacing: 7) {
+                    Link(destination: video?.watchURL ?? channel.channelURL) {
+                        Label("在 YouTube 開啟", systemImage: "arrow.up.right.square")
+                            .tvCapsuleLabel(compact: true, colorScheme: colorScheme)
                     }
+
+                    Button {
+                        let targetURL = video?.watchURL ?? channel.channelURL
+                        NewsClipboard.copy(targetURL.absoluteString)
+                        store.showToast(String(localized: "已複製直播網址"))
+                    } label: {
+                        Label("複製網址", systemImage: "doc.on.doc")
+                    }
+                    .buttonStyle(TVCapsuleActionStyle(compact: true))
 
                     Button { store.toggleFavorite(channel) } label: {
                         Label(store.isFavorite(channel) ? "已收藏" : "收藏",
                               systemImage: store.isFavorite(channel) ? "heart.fill" : "heart")
                     }
-                    .tint(store.isFavorite(channel) ? Color.newsRed : .primary)
+                    .buttonStyle(TVCapsuleActionStyle(emphasized: store.isFavorite(channel), compact: true))
+
+                    Button { toggleFullscreen(true) } label: {
+                        Label("全螢幕", systemImage: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .buttonStyle(TVCapsuleActionStyle(compact: true))
 
                     if let videos = snapshot?.videos, videos.count > 1 {
                         Menu {
@@ -443,23 +512,13 @@ struct PlayerView: View {
                             }
                         } label: {
                             Label("切換直播 (\(videos.count))", systemImage: "list.bullet.rectangle")
+                                .tvCapsuleLabel(compact: true, colorScheme: colorScheme)
                         }
-                    }
-
-                    Link(destination: video?.watchURL ?? channel.channelURL) {
-                        Label("在 YouTube 開啟", systemImage: "arrow.up.right.square")
-                    }
-
-                    Button {
-                        let targetURL = video?.watchURL ?? channel.channelURL
-                        NewsClipboard.copy(targetURL.absoluteString)
-                        store.showToast(String(localized: "已複製直播網址"))
-                    } label: {
-                        Label("複製網址", systemImage: "doc.on.doc")
                     }
 
                     ShareLink(item: video?.watchURL ?? channel.channelURL) {
                         Label("分享", systemImage: "square.and.arrow.up")
+                            .tvCapsuleLabel(compact: true, colorScheme: colorScheme)
                     }
 
                     Menu {
@@ -468,22 +527,22 @@ struct PlayerView: View {
                         Button("30 分鐘後暫停") { store.setSleepTimer(minutes: 30) }
                         Button("60 分鐘後暫停") { store.setSleepTimer(minutes: 60) }
                     } label: {
-                        if let end = store.sleepTimerEnd {
-                            Label(end.formatted(date: .omitted, time: .shortened), systemImage: "moon.zzz.fill")
-                                .foregroundStyle(Color.newsRed)
-                        } else {
-                            Label("定時", systemImage: "moon.zzz")
+                        Group {
+                            if let end = store.sleepTimerEnd {
+                                Label(end.formatted(date: .omitted, time: .shortened), systemImage: "moon.zzz.fill")
+                            } else {
+                                Label("定時", systemImage: "moon.zzz")
+                            }
                         }
+                        .tvCapsuleLabel(emphasized: store.sleepTimerEnd != nil, compact: true, colorScheme: colorScheme)
                     }
 
                     Button { retry() } label: {
                         Label("更新", systemImage: "arrow.clockwise")
                     }
+                    .buttonStyle(TVCapsuleActionStyle(compact: true))
                     .disabled(store.loading.contains(channel.id))
                 }
-                .font(.caption.weight(.medium))
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
 
             if showingDetails {
@@ -491,16 +550,20 @@ struct PlayerView: View {
                     if let video {
                         Text(video.description.isEmpty ? "頻道未提供直播說明。" : video.description)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(theme.mutedText)
                             .textSelection(.enabled)
                     }
                     Text("本 App 提供獨立的頻道整理與個人收藏功能，並非 YouTube 或各新聞媒體的官方 App。畫質、字幕與全螢幕可在播放器中設定。")
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(theme.mutedText.opacity(0.8))
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.newsBackground, in: RoundedRectangle(cornerRadius: 10))
+                .background(theme.chipBg, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .stroke(theme.chipBorder, lineWidth: 1)
+                }
             }
         }
     }

@@ -3,7 +3,10 @@ import NewsCore
 
 struct FavoritesView: View {
     @EnvironmentObject private var store: NewsStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var recommendationOffset = 0
+
+    private var theme: TVTheme { TVTheme(colorScheme: colorScheme) }
 
     var body: some View {
         NavigationStack {
@@ -13,23 +16,27 @@ struct FavoritesView: View {
                         VStack(spacing: 12) {
                             Image(systemName: "heart")
                                 .font(.largeTitle.weight(.light))
-                                .foregroundStyle(Color.newsRed)
+                                .foregroundStyle(theme.accent)
                             Text("把關心的新聞，放在一起")
                                 .font(.headline)
+                                .foregroundStyle(theme.primaryText)
                             Text("點擊頻道旁的愛心，下次就能快速收看。")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(theme.mutedText)
                                 .multilineTextAlignment(.center)
                             Button("探索頻道") { store.browse() }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(TVCapsuleActionStyle(emphasized: true))
                                 .padding(.top, 4)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 28)
                         .listRowSeparator(.hidden)
+                        .listRowBackground(theme.glassFill)
                     }
                     ForEach(store.favoriteChannels) { channel in
                         ChannelRow(channel: channel, favoriteAction: false)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(theme.glassFill)
                             .swipeActions {
                                 Button(role: .destructive) {
                                     store.toggleFavorite(channel)
@@ -50,16 +57,19 @@ struct FavoritesView: View {
                     Section {
                         ForEach(Array(rotatedRecommendations.prefix(3))) { channel in
                             ChannelRow(channel: channel)
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(theme.glassFill)
                         }
                     } header: {
                         HStack {
                             Text("推薦頻道")
                                 .font(.headline)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(theme.primaryText)
                             Spacer()
                             Button { recommendationOffset += 3 } label: {
                                 Label("換一批", systemImage: "arrow.triangle.2.circlepath")
                                     .font(.caption)
+                                    .foregroundStyle(theme.accent)
                             }
                         }
                         .textCase(nil)
@@ -69,9 +79,11 @@ struct FavoritesView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
+            .background { TVAmbientBackground() }
             .navigationTitle("我的收藏")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if !store.favoriteChannels.isEmpty { EditButton().tint(.primary) }
+                if !store.favoriteChannels.isEmpty { EditButton().tint(theme.accent) }
             }
             .refreshable { await store.refresh(store.favoriteChannels, force: true) }
         }
