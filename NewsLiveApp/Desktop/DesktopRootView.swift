@@ -215,7 +215,7 @@ struct DesktopRootView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(theme.primaryText.opacity(0.9))
                 }
-                Text("點選右側頻道立即收看，影音一律由 YouTube 官方播放器提供，不轉存亦不重播。")
+                Text("點選右側頻道立即收看全球即時新聞直播。")
                     .font(.caption)
                     .foregroundStyle(theme.mutedText)
                     .lineLimit(1)
@@ -414,16 +414,6 @@ struct DesktopRootView: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(theme.listBorder, lineWidth: 1)
             }
-
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(theme.accent)
-                    .frame(width: 5, height: 5)
-                Text("直播狀態由 YouTube Data API 定期更新。")
-                    .font(.caption2)
-                    .foregroundStyle(theme.mutedText)
-                Spacer(minLength: 0)
-            }
         }
         .padding(12)
         .tvGlassCard(cornerRadius: 16, colorScheme: colorScheme)
@@ -456,7 +446,7 @@ private struct DesktopStationRow: View {
                             .foregroundStyle(isSelected ? theme.accent : theme.primaryText)
                             .lineLimit(1)
                         HStack(spacing: 6) {
-                            Text("\(channel.category.localizedTitle) · YouTube")
+                            Text(channel.category.localizedTitle)
                                 .foregroundStyle(theme.mutedText)
 
                             if store.loading.contains(channel.id) {

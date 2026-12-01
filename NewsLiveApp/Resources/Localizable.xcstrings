@@ -493,6 +493,102 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "播放由 YouTube 官方播放器提供；画质、字幕与全屏可在播放器内控制。" } }
       }
     },
+    "點選右側頻道立即收看全球即時新聞直播。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Select a channel on the right to watch live world news." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "点击右侧频道立即收看全球即时新闻直播。" } }
+      }
+    },
+    "更新於 %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Updated at %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "更新于 %@" } }
+      }
+    },
+    "%lld 個頻道" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld channels" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 个频道" } }
+      }
+    },
+    "推薦頻道" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Recommended" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "推荐频道" } }
+      }
+    },
+    "換一批" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Refresh" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "换一批" } }
+      }
+    },
+    "收藏僅保存在此裝置；點擊編輯可拖動排序。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Favorites are stored locally on this device. Tap Edit to reorder." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "收藏仅保存在此设备；点击编辑可拖动排序。" } }
+      }
+    },
+    "帳號與播放會話" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Account & Playback Session" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "账号与播放会话" } }
+      }
+    },
+    "保存最近觀看" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save Recent History" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存最近观看" } }
+      }
+    },
+    "撤回 YouTube 播放同意" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Revoke YouTube Player Consent" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "撤回 YouTube 播放同意" } }
+      }
+    },
+    "觀看記錄預設關閉，只儲存在本機；關閉時自動清除。撤回播放器同意後，下次播放將再次詢問。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Viewing history is off by default and stored locally; turning it off clears history. Revoking player consent prompts again on next playback." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "观看记录默认关闭，仅保存在本地；关闭时自动清除。撤回播放器同意后，下次播放将再次询问。" } }
+      }
+    },
+    "本機資料" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Local Data" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本地数据" } }
+      }
+    },
+    "清除最近觀看" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear Recent History" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "清除最近观看" } }
+      }
+    },
+    "清除頻道快取" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear Channel Cache" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "清除频道缓存" } }
+      }
+    },
+    "清除 YouTube 登入與播放資料" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear YouTube Sign-In & Playback Data" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "清除 YouTube 登录与播放数据" } }
+      }
+    },
+    "清除 YouTube 播放資料" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear YouTube Playback Data" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "清除 YouTube 播放数据" } }
+      }
+    },
+    "清除播放診斷" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear Diagnostics" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "清除播放诊断" } }
+      }
+    },
     "本 App 無需登入即可直接瀏覽與收看公開新聞直播。若您所在網路或代理環境遇到 YouTube 驗證提示，可選擇在此登入自有 Google 帳號；登入狀態僅儲存在本機播放器內，不會影響 Safari。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "No sign-in is required to browse and watch public live news streams. Optional Google Sign-In is available here if your network or proxy triggers YouTube verification; session cookies stay local to this app." } },

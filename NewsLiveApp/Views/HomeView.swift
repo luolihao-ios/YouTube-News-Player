@@ -332,17 +332,6 @@ struct HomeView: View {
             .refreshable {
                 await store.refresh(Array(scopedChannels.prefix(4)), force: true)
             }
-
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(theme.accent)
-                    .frame(width: 5, height: 5)
-                Text("影音透過 YouTube 官方播放器提供，不轉存亦不重播。")
-                    .font(.caption2)
-                    .foregroundStyle(theme.mutedText)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 2)
         }
         .padding(12)
         .tvGlassCard(cornerRadius: 16, colorScheme: colorScheme)
@@ -486,7 +475,7 @@ private struct LiveStationRow: View {
                             .lineLimit(1)
 
                         HStack(spacing: 6) {
-                            Text("\(channel.category.localizedTitle) · YouTube")
+                            Text(channel.category.localizedTitle)
                                 .foregroundStyle(theme.mutedText)
 
                             if store.loading.contains(channel.id) {

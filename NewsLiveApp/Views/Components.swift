@@ -81,7 +81,7 @@ struct ChannelRow: View {
                             .lineLimit(1)
 
                         HStack(spacing: 6) {
-                            Text("\(channel.category.localizedTitle) · YouTube")
+                            Text(channel.category.localizedTitle)
                                 .foregroundStyle(theme.mutedText)
 
                             if store.loading.contains(channel.id) {
