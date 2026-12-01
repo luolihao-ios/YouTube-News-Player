@@ -213,11 +213,26 @@ def capture_mac(executable, destination, locales, settle):
     return images
 
 
+def simulator_app():
+    try:
+        developer_dir = run(['xcode-select', '-p'], capture=True, timeout=15)
+    except Exception:
+        return 'Simulator'
+    if isinstance(developer_dir, str):
+        candidate = Path(developer_dir.strip()) / 'Applications/Simulator.app'
+        if candidate.is_dir():
+            return str(candidate)
+    for app_path in sorted(Path('/Applications').glob('Xcode*.app/Contents/Developer/Applications/Simulator.app')):
+        if app_path.is_dir():
+            return str(app_path)
+    return 'Simulator'
+
+
 def boot_simulator(udid, platform):
     run(['xcrun','simctl','boot',udid],timeout=180)
     # iOS 的 simctl 可直接启动与采集，无需等待 LaunchServices 打开桌面窗口。
     if platform=='visionos':
-        run(['open','-a','Simulator','--args','-CurrentDeviceUDID',udid],timeout=30)
+        run(['open','-a',simulator_app(),'--args','-CurrentDeviceUDID',udid],timeout=60)
     run(['xcrun','simctl','bootstatus',udid,'-b'],timeout=300)
 
 

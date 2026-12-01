@@ -242,6 +242,19 @@ class ScreenshotTests(unittest.TestCase):
         self.assertIn(['open','-a','Simulator','--args','-CurrentDeviceUDID','device-id'],commands)
         self.assertIn(['xcrun','simctl','bootstatus','device-id','-b'],commands)
 
+    def test_vision_boot_resolves_versioned_xcode_simulator_bundle(self):
+        dev = self.root / 'Xcode_27.1.app/Contents/Developer'
+        sim = dev / 'Applications/Simulator.app'
+        sim.mkdir(parents=True)
+        def fake_run(cmd, **kwargs):
+            if cmd[:2] == ['xcode-select', '-p']:
+                return str(dev) + '\n'
+            return ''
+        with patch.object(self.capture, 'run', side_effect=fake_run) as run:
+            self.capture.boot_simulator('device-id', 'visionos')
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertIn(['open', '-a', str(sim), '--args', '-CurrentDeviceUDID', 'device-id'], commands)
+
     def test_workflow_manifest_requires_all_four_pages(self):
         _, document = self.manifest()
         with self.assertRaisesRegex(ValueError, '不完整'):

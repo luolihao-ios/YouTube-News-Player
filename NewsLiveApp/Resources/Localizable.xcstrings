@@ -589,6 +589,36 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "清除播放诊断" } }
       }
     },
+    "尚未收藏頻道" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No Favorites Yet" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尚未收藏频道" } }
+      }
+    },
+    "沒有符合的頻道" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No Matching Channels" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "没有符合的频道" } }
+      }
+    },
+    "調整搜尋或篩選條件，或點擊頻道旁的愛心加入收藏。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Adjust your search or filters, or tap the heart icon on any channel to add a favorite." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "调整搜索或筛选条件，或点击频道旁的爱心加入收藏。" } }
+      }
+    },
+    "首次播放時確認" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ask on First Play" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "首次播放时确认" } }
+      }
+    },
+    "觀看記錄預設關閉，只保存在本機。關閉後會清除記錄；撤回同意後，播放器會停止並在下次播放時再次詢問。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Viewing history is off by default and stored locally; turning it off clears history. Revoking player consent stops playback and prompts again next time." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "观看记录默认关闭，只保存在本机。关闭后会清除记录；撤回同意后，播放器会停止并在下次播放时再次询问。" } }
+      }
+    },
     "本 App 無需登入即可直接瀏覽與收看公開新聞直播。若您所在網路或代理環境遇到 YouTube 驗證提示，可選擇在此登入自有 Google 帳號；登入狀態僅儲存在本機播放器內，不會影響 Safari。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "No sign-in is required to browse and watch public live news streams. Optional Google Sign-In is available here if your network or proxy triggers YouTube verification; session cookies stay local to this app." } },

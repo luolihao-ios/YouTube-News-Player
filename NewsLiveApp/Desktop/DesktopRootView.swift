@@ -100,21 +100,11 @@ struct DesktopRootView: View {
                 store.selectedTab = .settings
             }
         }
+        .onAppear {
+            syncSidebarSelection(for: store.selectedTab)
+        }
         .onChange(of: store.selectedTab) { _, tab in
-            switch tab {
-            case .home:
-                if sidebarItem != .home { sidebarItem = .home }
-            case .channels:
-                if let cat = store.selectedCategory {
-                    sidebarItem = .category(cat)
-                } else {
-                    sidebarItem = .channels
-                }
-            case .favorites:
-                sidebarItem = .favorites
-            case .settings:
-                sidebarItem = .settings
-            }
+            syncSidebarSelection(for: tab)
         }
         .sheet(isPresented: $showingAddChannel) {
             AddChannelSheet { input, category in
@@ -136,6 +126,23 @@ struct DesktopRootView: View {
         }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
             if scenePhase == .active { store.expireCache() }
+        }
+    }
+
+    private func syncSidebarSelection(for tab: AppTab) {
+        switch tab {
+        case .home:
+            if sidebarItem != .home { sidebarItem = .home }
+        case .channels:
+            if let cat = store.selectedCategory {
+                sidebarItem = .category(cat)
+            } else {
+                sidebarItem = .channels
+            }
+        case .favorites:
+            sidebarItem = .favorites
+        case .settings:
+            sidebarItem = .settings
         }
     }
 
