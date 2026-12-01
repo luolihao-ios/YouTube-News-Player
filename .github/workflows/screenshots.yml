@@ -70,7 +70,7 @@ jobs:
   capture:
     if: inputs.source_run_id == ''
     needs: selection
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
