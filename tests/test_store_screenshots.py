@@ -235,12 +235,13 @@ class ScreenshotTests(unittest.TestCase):
         self.assertIn(['xcrun','simctl','bootstatus','device-id','-b'],commands)
         self.assertFalse(any(command[0]=='open' for command in commands))
 
-    def test_vision_boot_keeps_spatial_simulator_window(self):
+    def test_vision_boot_falls_back_to_headless_when_no_gui_app_exists(self):
         with patch.object(self.capture,'run') as run:
             self.capture.boot_simulator('device-id','visionos')
         commands=[call.args[0] for call in run.call_args_list]
-        self.assertIn(['open','-a','Simulator','--args','-CurrentDeviceUDID','device-id'],commands)
+        self.assertIn(['xcrun','simctl','boot','device-id'],commands)
         self.assertIn(['xcrun','simctl','bootstatus','device-id','-b'],commands)
+        self.assertFalse(any(command[0]=='open' for command in commands))
 
     def test_vision_boot_resolves_versioned_xcode_simulator_bundle(self):
         dev = self.root / 'Xcode_27.1.app/Contents/Developer'
@@ -254,6 +255,23 @@ class ScreenshotTests(unittest.TestCase):
             self.capture.boot_simulator('device-id', 'visionos')
         commands = [call.args[0] for call in run.call_args_list]
         self.assertIn(['open', '-a', str(sim), '--args', '-CurrentDeviceUDID', 'device-id'], commands)
+
+    def test_vision_boot_supports_xcode_27_devicehub_without_failing(self):
+        dev = self.root / 'Xcode_27.1.app/Contents/Developer'
+        dev.mkdir(parents=True)
+        hub = dev.parent / 'Applications/DeviceHub.app'
+        hub.mkdir(parents=True)
+        def fake_run(cmd, **kwargs):
+            if cmd[:2] == ['xcode-select', '-p']:
+                return str(dev) + '\n'
+            return ''
+        with patch.object(self.capture, 'run', side_effect=fake_run) as run, \
+             patch.object(self.capture.subprocess, 'run') as sub_run:
+            self.capture.boot_simulator('device-id', 'visionos')
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertIn(['xcrun', 'simctl', 'boot', 'device-id'], commands)
+        self.assertIn(['xcrun', 'simctl', 'bootstatus', 'device-id', '-b'], commands)
+        sub_run.assert_called_once_with(['open', '-a', str(hub)], capture_output=True, timeout=30)
 
     def test_workflow_manifest_requires_all_four_pages(self):
         _, document = self.manifest()

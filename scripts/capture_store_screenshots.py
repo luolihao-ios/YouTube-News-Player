@@ -217,23 +217,35 @@ def simulator_app():
     try:
         developer_dir = run(['xcode-select', '-p'], capture=True, timeout=15)
     except Exception:
-        return 'Simulator'
-    if isinstance(developer_dir, str):
-        candidate = Path(developer_dir.strip()) / 'Applications/Simulator.app'
-        if candidate.is_dir():
-            return str(candidate)
+        return ('simulator', 'Simulator')
+    if isinstance(developer_dir, str) and developer_dir.strip():
+        dev = Path(developer_dir.strip())
+        for candidate in (dev / 'Applications/Simulator.app',):
+            if candidate.is_dir():
+                return ('simulator', str(candidate))
+        for hub in (dev.parent / 'Applications/DeviceHub.app', dev / 'Applications/DeviceHub.app'):
+            if hub.is_dir():
+                return ('devicehub', str(hub))
     for app_path in sorted(Path('/Applications').glob('Xcode*.app/Contents/Developer/Applications/Simulator.app')):
         if app_path.is_dir():
-            return str(app_path)
-    return 'Simulator'
+            return ('simulator', str(app_path))
+    for hub_path in sorted(Path('/Applications').glob('Xcode*.app/Contents/Applications/DeviceHub.app')):
+        if hub_path.is_dir():
+            return ('devicehub', str(hub_path))
+    return ('headless', None)
 
 
 def boot_simulator(udid, platform):
-    run(['xcrun','simctl','boot',udid],timeout=180)
+    run(['xcrun', 'simctl', 'boot', udid], timeout=180)
     # iOS 的 simctl 可直接启动与采集，无需等待 LaunchServices 打开桌面窗口。
-    if platform=='visionos':
-        run(['open','-a',simulator_app(),'--args','-CurrentDeviceUDID',udid],timeout=60)
-    run(['xcrun','simctl','bootstatus',udid,'-b'],timeout=300)
+    if platform == 'visionos':
+        kind, app_target = simulator_app()
+        if kind == 'simulator' and app_target:
+            run(['open', '-a', app_target, '--args', '-CurrentDeviceUDID', udid], timeout=60)
+        elif kind == 'devicehub' and app_target:
+            # Xcode 27 将 Simulator.app 替换为 DeviceHub.app；尽力唤醒但不因窗口参数差异中断无头采集。
+            subprocess.run(['open', '-a', app_target], capture_output=True, timeout=30)
+    run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], timeout=300)
 
 
 def capture_simulator(app, platform, destination, locales, settle, runtime, types):
@@ -246,7 +258,7 @@ def capture_simulator(app, platform, destination, locales, settle, runtime, type
         try:
             boot_simulator(udid,platform)
             run(['xcrun', 'simctl', 'install', udid, app], timeout=180)
-            installed_app = Path(run(['xcrun', 'simctl', 'get_app_container', udid, store.BUNDLE, 'app'], capture=True, timeout=30).strip())
+            installed_app = Path(run(['xcrun', 'simctl', 'get_app_container', udid, store.BUNDLE, 'app'], capture=True, timeout=90).strip())
             installed_info = plistlib.loads((installed_app / 'Info.plist').read_bytes())
             if installed_info.get('CFBundleIdentifier') != store.BUNDLE:
                 raise ValueError('模拟器实际安装 App 的 Bundle ID 不匹配')
@@ -255,7 +267,7 @@ def capture_simulator(app, platform, destination, locales, settle, runtime, type
                 for tab in TABS:
                     # 首次启动没有进程，后续明确终止前一次 App；只作用于自己创建的设备。
                     subprocess.run(['xcrun', 'simctl', 'terminate', udid, store.BUNDLE], capture_output=True)
-                    launched = run(['xcrun', 'simctl', 'launch', udid, store.BUNDLE, *launch_arguments(tab, locale)], capture=True, timeout=60)
+                    launched = run(['xcrun', 'simctl', 'launch', udid, store.BUNDLE, *launch_arguments(tab, locale)], capture=True, timeout=90)
                     match = re.search(r':\s*(\d+)\s*$', launched)
                     if not match: raise RuntimeError('模拟器没有确认本 App 启动 PID')
                     time.sleep(settle)
