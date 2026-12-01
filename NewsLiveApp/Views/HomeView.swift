@@ -32,6 +32,7 @@ struct HomeView: View {
     @State private var isFullscreen = false
     @State private var isNativeFullscreen = false
     @State private var isLandscapeGeometry = false
+    @State private var isExpandedCanvas = false
 
     private var theme: TVTheme { TVTheme(colorScheme: colorScheme) }
 
@@ -52,7 +53,8 @@ struct HomeView: View {
         NavigationStack {
             GeometryReader { geometry in
                 let landscape = geometry.size.width > geometry.size.height
-                let isSplit = sizeClass == .regular || landscape
+                let expandedCanvas = sizeClass == .regular || min(geometry.size.width, geometry.size.height) >= 500
+                let isSplit = (expandedCanvas && geometry.size.width >= 600) || (!expandedCanvas && landscape)
                 let layout = isSplit
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: isFullscreen ? 0 : 14))
                     : AnyLayout(VStackLayout(spacing: isFullscreen ? 0 : 12))
@@ -62,7 +64,7 @@ struct HomeView: View {
                         topHeader
                     }
 
-                    let splitListWidth = min(max(geometry.size.width * 0.36, 300), 400)
+                    let splitListWidth = min(max(geometry.size.width * 0.36, 260), 380)
                     let playerContainerSize: CGSize = {
                         if isFullscreen {
                             return geometry.size
@@ -100,9 +102,16 @@ struct HomeView: View {
                     .padding(.top, isFullscreen ? 0 : 12)
                     .padding(.horizontal, (!isFullscreen && isSplit) ? 16 : 0)
                 }
-                .onAppear { isLandscapeGeometry = landscape }
+                .onAppear {
+                    isLandscapeGeometry = landscape
+                    isExpandedCanvas = expandedCanvas
+                }
                 .onChange(of: geometry.size) { _, newSize in
                     let nextLandscape = newSize.width > newSize.height
+                    let nextExpanded = sizeClass == .regular || min(newSize.width, newSize.height) >= 500
+                    if nextExpanded != isExpandedCanvas {
+                        isExpandedCanvas = nextExpanded
+                    }
                     if nextLandscape != isLandscapeGeometry {
                         isLandscapeGeometry = nextLandscape
                     }
@@ -118,8 +127,18 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(isFullscreen ? .hidden : .visible, for: .tabBar)
             .statusBarHidden(isFullscreen)
+            .onChange(of: isExpandedCanvas) { _, expanded in
+                if expanded {
+                    OrientationController.unlockAll()
+                    if isFullscreen {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            isFullscreen = false
+                        }
+                    }
+                }
+            }
             .onChange(of: isLandscapeGeometry) { _, landscape in
-                guard OrientationController.isPhone, store.activeChannel != nil, !isNativeFullscreen else { return }
+                guard !isExpandedCanvas, OrientationController.isCompactPhoneWindow, store.activeChannel != nil, !isNativeFullscreen else { return }
                 if landscape != isFullscreen {
                     withAnimation(.easeInOut(duration: 0.22)) {
                         isFullscreen = landscape

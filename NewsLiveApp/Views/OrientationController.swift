@@ -13,8 +13,23 @@ enum OrientationController {
     private static var unlockTask: Task<Void, Never>?
     private static var retryLandscapeTask: Task<Void, Never>?
 
+    /// 僅在緊湊型手機視窗（直板 iPhone 或摺疊態 iPhone Duo 外屏）啟用橫屏鎖定輔助；
+    /// iPhone Duo 展開大屏與 iPad 交由系統自由調整大小與方向，避免破壞摺疊展開與多工自適應。
+    static var isCompactPhoneWindow: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return false }
+        let activeScene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first(where: { $0.activationState == .foregroundActive })
+        let bounds = activeScene?.windows.first(where: \.isKeyWindow)?.bounds
+            ?? activeScene?.windows.first?.bounds
+        if let bounds, bounds.width > 0, bounds.height > 0 {
+            return min(bounds.width, bounds.height) < 500
+        }
+        return true
+    }
+
     static var isPhone: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone
+        isCompactPhoneWindow
     }
 
     static func enterLandscape() {

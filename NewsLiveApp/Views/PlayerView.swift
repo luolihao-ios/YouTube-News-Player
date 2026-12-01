@@ -54,13 +54,18 @@ struct PlayerView: View {
 
     private var resolvedVideoSize: CGSize {
         let baseWidth = containerSize.width > 0 ? containerSize.width : 340
+        let availH = max(200, containerSize.height > 0 ? containerSize.height : 360)
         if isFullscreen {
             let availW = max(200, baseWidth - 56)
-            let availH = max(200, containerSize.height > 0 ? containerSize.height : 360)
             let w = min(availW, availH * 16 / 9)
             return CGSize(width: w, height: max(200, w * 9 / 16))
+        } else if compact {
+            let maxH = max(200, availH * 0.44)
+            let w = max(200, min(baseWidth, maxH * 16 / 9))
+            return CGSize(width: w, height: max(200, w * 9 / 16))
         } else {
-            let w = max(200, baseWidth)
+            let maxH = max(200, availH * 0.62)
+            let w = max(200, min(baseWidth, maxH * 16 / 9))
             return CGSize(width: w, height: max(200, w * 9 / 16))
         }
     }
