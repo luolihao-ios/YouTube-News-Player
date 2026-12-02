@@ -235,30 +235,63 @@ def simulator_app():
     return ('headless', None)
 
 
+def log_step(platform, message):
+    timestamp = datetime.now(timezone.utc).strftime('%H:%M:%S')
+    print(f'[{timestamp}Z][{platform}] {message}', flush=True)
+
+
+def wake_vision_simulator(udid):
+    kind, app_target = simulator_app()
+    if kind == 'simulator' and app_target:
+        run(['open', '-a', app_target, '--args', '-CurrentDeviceUDID', udid], timeout=60)
+    elif kind == 'devicehub' and app_target:
+        # Xcode 27 将 Simulator.app 替换为 DeviceHub.app；尽力唤醒但不因窗口参数差异中断无头采集。
+        subprocess.run(['open', '-a', app_target], capture_output=True, timeout=30)
+
+
 def boot_simulator(udid, platform):
-    run(['xcrun', 'simctl', 'boot', udid], timeout=180)
+    log_step(platform, f'booting simulator {udid}')
+    run(['xcrun', 'simctl', 'boot', udid], timeout=240)
     # iOS 的 simctl 可直接启动与采集，无需等待 LaunchServices 打开桌面窗口。
     if platform == 'visionos':
-        kind, app_target = simulator_app()
-        if kind == 'simulator' and app_target:
-            run(['open', '-a', app_target, '--args', '-CurrentDeviceUDID', udid], timeout=60)
-        elif kind == 'devicehub' and app_target:
-            # Xcode 27 将 Simulator.app 替换为 DeviceHub.app；尽力唤醒但不因窗口参数差异中断无头采集。
-            subprocess.run(['open', '-a', app_target], capture_output=True, timeout=30)
+        wake_vision_simulator(udid)
+    log_step(platform, f'waiting for bootstatus {udid}')
     run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], timeout=300)
+
+
+def take_simulator_screenshot(udid, platform, raw, attempts=3, timeout=180):
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        try:
+            log_step(platform, f'capturing screenshot {raw.name} (attempt {attempt}/{attempts})')
+            run(['xcrun', 'simctl', 'io', udid, 'screenshot', '--type=png', raw], timeout=timeout)
+            return
+        except subprocess.TimeoutExpired as error:
+            last_error = error
+            log_step(platform, f'screenshot attempt {attempt}/{attempts} timed out after {timeout}s')
+            if attempt < attempts:
+                if platform == 'visionos':
+                    try:
+                        wake_vision_simulator(udid)
+                    except Exception:
+                        pass
+                time.sleep(5)
+    raise last_error
 
 
 def capture_simulator(app, platform, destination, locales, settle, runtime, types):
     images = []
     for group in (('iphone', 'ipad') if platform == 'ios' else ('vision',)):
         device_type = select_device_type(types, group, runtime)
+        log_step(platform, f'creating {device_type["identifier"]} on {runtime["identifier"]}')
         udid = run(['xcrun', 'simctl', 'create', 'NewsLive-Capture-' + uuid.uuid4().hex[:12],
                     device_type['identifier'], runtime['identifier']], capture=True, timeout=120).strip()
         if not re.fullmatch(r'[0-9A-Fa-f-]{36}', udid): raise ValueError('simctl 没有返回有效设备 UUID')
         try:
-            boot_simulator(udid,platform)
-            run(['xcrun', 'simctl', 'install', udid, app], timeout=180)
-            installed_app = Path(run(['xcrun', 'simctl', 'get_app_container', udid, store.BUNDLE, 'app'], capture=True, timeout=90).strip())
+            boot_simulator(udid, platform)
+            log_step(platform, f'installing app on {udid}')
+            run(['xcrun', 'simctl', 'install', udid, app], timeout=300)
+            installed_app = Path(run(['xcrun', 'simctl', 'get_app_container', udid, store.BUNDLE, 'app'], capture=True, timeout=120).strip())
             installed_info = plistlib.loads((installed_app / 'Info.plist').read_bytes())
             if installed_info.get('CFBundleIdentifier') != store.BUNDLE:
                 raise ValueError('模拟器实际安装 App 的 Bundle ID 不匹配')
@@ -266,14 +299,18 @@ def capture_simulator(app, platform, destination, locales, settle, runtime, type
             for locale in locales:
                 for tab in TABS:
                     # 首次启动没有进程，后续明确终止前一次 App；只作用于自己创建的设备。
-                    subprocess.run(['xcrun', 'simctl', 'terminate', udid, store.BUNDLE], capture_output=True)
-                    launched = run(['xcrun', 'simctl', 'launch', udid, store.BUNDLE, *launch_arguments(tab, locale)], capture=True, timeout=90)
+                    try:
+                        subprocess.run(['xcrun', 'simctl', 'terminate', udid, store.BUNDLE], capture_output=True, timeout=30)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    log_step(platform, f'launching {locale}/{group}/{tab}')
+                    launched = run(['xcrun', 'simctl', 'launch', udid, store.BUNDLE, *launch_arguments(tab, locale)], capture=True, timeout=180)
                     match = re.search(r':\s*(\d+)\s*$', launched)
                     if not match: raise RuntimeError('模拟器没有确认本 App 启动 PID')
                     time.sleep(settle)
                     verify_process(int(match[1]), installed_executable)
                     raw = destination / 'raw' / locale / group / (tab + '.png'); raw.parent.mkdir(parents=True, exist_ok=True)
-                    run(['xcrun', 'simctl', 'io', udid, 'screenshot', '--type=png', raw], timeout=60)
+                    take_simulator_screenshot(udid, platform, raw)
                     verify_process(int(match[1]), installed_executable)
                     if platform == 'visionos':
                         with Image.open(raw) as image:

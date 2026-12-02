@@ -273,6 +273,22 @@ class ScreenshotTests(unittest.TestCase):
         self.assertIn(['xcrun', 'simctl', 'bootstatus', 'device-id', '-b'], commands)
         sub_run.assert_called_once_with(['open', '-a', str(hub)], capture_output=True, timeout=30)
 
+    def test_vision_screenshot_retries_after_timeout_and_wakes_simulator(self):
+        raw = self.root / 'home.png'
+        calls = {'count': 0}
+        def fake_run(cmd, **kwargs):
+            calls['count'] += 1
+            if calls['count'] == 1:
+                raise self.capture.subprocess.TimeoutExpired(cmd, kwargs.get('timeout', 180))
+            return ''
+        with patch.object(self.capture, 'run', side_effect=fake_run) as run_mock, \
+             patch.object(self.capture, 'wake_vision_simulator') as wake_mock, \
+             patch.object(self.capture.time, 'sleep') as sleep_mock:
+            self.capture.take_simulator_screenshot('device-id', 'visionos', raw, attempts=3, timeout=180)
+        self.assertEqual(run_mock.call_count, 2)
+        wake_mock.assert_called_once_with('device-id')
+        sleep_mock.assert_called_once_with(5)
+
     def test_workflow_manifest_requires_all_four_pages(self):
         _, document = self.manifest()
         with self.assertRaisesRegex(ValueError, '不完整'):
